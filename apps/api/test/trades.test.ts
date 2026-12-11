@@ -1,0 +1,359 @@
+// Tests for the trade rules in docs/TRADE_RULES.md. Each test ends by checking the global invariants.
+import { afterEach, describe, expect, it } from "vitest";
+import { setupTestApp } from "./helpers";
+
+const { user, raw, checkInvariants } = await setupTestApp();
+
+const NO_VIOLATIONS = { lockedByEndedTrade: 0, lockedByOtherOwner: 0, lockedWithoutEntry: 0, tradesWithoutEvents: 0 };
+afterEach(async () => {
+  expect(await checkInvariants()).toEqual(NO_VIOLATIONS);
+});
+
+async function itemState(id: string) {
+  const [row] = await raw`SELECT owner_id, reserved_by_trade_id, visibility FROM items WHERE id = ${id}`;
+  return row!;
+}
+
+/** Alice offers `a1` for Bob's `b1`. */
+async function basicTrade() {
+  const alice = await user("alice");
+  const bob = await user("bob");
+  const a1 = await alice.item({ name: "Alice's card" });
+  const b1 = await bob.item({ name: "Bob's card" });
+  const res = await alice.call("POST", "/trades", { recipientId: bob.id, offeredItemIds: [a1], requestedItemIds: [b1] });
+  expect(res.status).toBe(201);
+  return { alice, bob, a1, b1, tradeId: res.body.id as string };
+}
+
+describe("propose", () => {
+  it("reserves the proposer's items but NOT the requested items", async () => {
+    const { a1, b1, tradeId } = await basicTrade();
+    expect((await itemState(a1)).reserved_by_trade_id).toBe(tradeId);
+    expect((await itemState(b1)).reserved_by_trade_id).toBeNull();
+  });
+
+  it("refuses to offer an item already locked in another trade", async () => {
+    const { alice, a1 } = await basicTrade();
+    const carol = await user("carol");
+    const c1 = await carol.item();
+    const res = await alice.call("POST", "/trades", { recipientId: carol.id, offeredItemIds: [a1], requestedItemIds: [c1] });
+    expect(res.status).toBe(409);
+    expect(res.body.failures[0]).toMatchObject({ itemId: a1, reason: "RESERVED_BY_OTHER_TRADE" });
+  });
+
+  it("refuses to request a private item", async () => {
+    const alice = await user();
+    const bob = await user();
+    const a1 = await alice.item();
+    const hidden = await bob.item({ visibility: "PRIVATE" });
+    const res = await alice.call("POST", "/trades", { recipientId: bob.id, offeredItemIds: [a1], requestedItemIds: [hidden] });
+    expect(res.status).toBe(409);
+    expect(res.body.failures[0].reason).toBe("NOT_PUBLIC");
+  });
+
+  it("refuses to offer someone else's item", async () => {
+    const alice = await user();
+    const bob = await user();
+    const b1 = await bob.item();
+    const b2 = await bob.item();
+    const res = await alice.call("POST", "/trades", { recipientId: bob.id, offeredItemIds: [b1], requestedItemIds: [b2] });
+    expect(res.status).toBe(409);
+    expect(res.body.failures[0].reason).toBe("NOT_OWNED");
+  });
+
+  it("requires something on both sides", async () => {
+    const alice = await user();
+    const bob = await user();
+    const b1 = await bob.item();
+    const res = await alice.call("POST", "/trades", { recipientId: bob.id, requestedItemIds: [b1] });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("EMPTY_SIDE");
+  });
+
+  it("allows money for an item", async () => {
+    const alice = await user();
+    const bob = await user();
+    const b1 = await bob.item();
+    const res = await alice.call("POST", "/trades", {
+      recipientId: bob.id,
+      requestedItemIds: [b1],
+      money: { side: "PROPOSER", amountMinor: 2500, currency: "usd" },
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.entries.find((e: { kind: string }) => e.kind === "MONEY").money).toEqual({ amountMinor: 2500, currency: "USD" });
+  });
+
+  it("hides the trade from non-participants", async () => {
+    const { tradeId } = await basicTrade();
+    const eve = await user("eve");
+    expect((await eve.call("GET", `/trades/${tradeId}`)).status).toBe(404);
+    expect((await eve.call("GET", `/trades/${tradeId}/timeline`)).status).toBe(404);
+    expect((await eve.call("POST", `/trades/${tradeId}/decline`)).status).toBe(404);
+  });
+});
+
+describe("full trade", () => {
+  it("negotiates, freezes, completes, transfers ownership and reveals contacts", async () => {
+    const { alice, bob, a1, b1, tradeId } = await basicTrade();
+    await bob.call("POST", "/me/contacts", { kind: "EMAIL", value: "bob@example.com" });
+
+    // Bob asks for more; Alice adds an item.
+    expect((await bob.call("POST", `/trades/${tradeId}/ask-more`, { message: "Add something?" })).status).toBe(200);
+    const a2 = await alice.item();
+    const added = await alice.call("POST", `/trades/${tradeId}/entries`, { itemId: a2 });
+    expect(added.status).toBe(200);
+    expect((await itemState(a2)).reserved_by_trade_id).toBe(tradeId);
+
+    // Bob accepts first → LOCKED, Bob's item now reserved.
+    const locked = await bob.call("POST", `/trades/${tradeId}/accept`);
+    expect(locked.body.status).toBe("LOCKED");
+    expect((await itemState(b1)).reserved_by_trade_id).toBe(tradeId);
+    expect(locked.body.allowedActions).not.toContain("ACCEPT"); // Bob already accepted
+
+    // Frozen: no more adds.
+    const a3 = await alice.item();
+    expect((await alice.call("POST", `/trades/${tradeId}/entries`, { itemId: a3 })).status).toBe(409);
+    expect(alice.call("GET", `/trades/${tradeId}`).then((r) => r.body.allowedActions)).resolves.toContain("ACCEPT");
+
+    // Alice accepts → COMPLETED.
+    const done = await alice.call("POST", `/trades/${tradeId}/accept`);
+    expect(done.status).toBe(200);
+    expect(done.body.status).toBe("COMPLETED");
+    expect(await itemState(a1)).toMatchObject({ owner_id: bob.id, reserved_by_trade_id: null, visibility: "PRIVATE" });
+    expect(await itemState(a2)).toMatchObject({ owner_id: bob.id, reserved_by_trade_id: null });
+    expect(await itemState(b1)).toMatchObject({ owner_id: alice.id, reserved_by_trade_id: null });
+    expect(done.body.theirContacts).toEqual([expect.objectContaining({ kind: "EMAIL", value: "bob@example.com" })]);
+
+    // Timeline has the whole story, in order.
+    const timeline = await alice.call("GET", `/trades/${tradeId}/timeline`);
+    const types = timeline.body.filter((t: { kind: string }) => t.kind === "event").map((t: { type: string }) => t.type);
+    expect(types).toEqual([
+      "TRADE_PROPOSED",
+      "ASKED_FOR_MORE",
+      "ITEM_ADDED",
+      "ACCEPTED",
+      "OFFER_FROZEN",
+      "ACCEPTED",
+      "COMPLETED",
+      "CONTACT_REVEALED",
+    ]);
+
+    // Receipt confirmation feeds reputation.
+    await alice.call("POST", `/trades/${tradeId}/confirm-receipt`);
+    expect((await bob.call("GET", `/users/${bob.id}`)).body.stats).toEqual({ completedTrades: 1, confirmedPartners: 0 });
+    await bob.call("POST", `/trades/${tradeId}/confirm-receipt`);
+    expect((await bob.call("GET", `/users/${bob.id}`)).body.stats).toEqual({ completedTrades: 1, confirmedPartners: 1 });
+    expect((await bob.call("POST", `/trades/${tradeId}/confirm-receipt`)).status).toBe(409);
+  });
+
+  it("new owner can trade a received item again", async () => {
+    const { alice, bob, a1, tradeId } = await basicTrade();
+    await bob.call("POST", `/trades/${tradeId}/accept`);
+    await alice.call("POST", `/trades/${tradeId}/accept`);
+    const carol = await user("carol");
+    const c1 = await carol.item();
+    const res = await bob.call("POST", "/trades", { recipientId: carol.id, offeredItemIds: [a1], requestedItemIds: [c1] });
+    expect(res.status).toBe(201);
+  });
+});
+
+describe("griefing protection", () => {
+  it("proposer accepting first does NOT lock the recipient's items", async () => {
+    const { alice, b1, tradeId } = await basicTrade();
+    const res = await alice.call("POST", `/trades/${tradeId}/accept`);
+    expect(res.body.status).toBe("LOCKED");
+    expect((await itemState(b1)).reserved_by_trade_id).toBeNull();
+  });
+
+  it("recipient accepting second reserves and transfers atomically", async () => {
+    const { alice, bob, b1, tradeId } = await basicTrade();
+    await alice.call("POST", `/trades/${tradeId}/accept`);
+    const res = await bob.call("POST", `/trades/${tradeId}/accept`);
+    expect(res.body.status).toBe("COMPLETED");
+    expect((await itemState(b1)).owner_id).toBe(alice.id);
+  });
+});
+
+describe("failed accept", () => {
+  it("leaves the trade unchanged when a requested item was traded elsewhere", async () => {
+    const { alice, bob, b1, tradeId } = await basicTrade();
+    // Carol also wants b1; Bob completes that trade first.
+    const carol = await user("carol");
+    const c1 = await carol.item();
+    const other = await carol.call("POST", "/trades", { recipientId: bob.id, offeredItemIds: [c1], requestedItemIds: [b1] });
+    await bob.call("POST", `/trades/${other.body.id}/accept`);
+    await carol.call("POST", `/trades/${other.body.id}/accept`);
+
+    const view = await alice.call("GET", `/trades/${tradeId}`);
+    expect(view.body.hasUnavailableItems).toBe(true);
+    expect(view.body.allowedActions).not.toContain("ACCEPT");
+
+    const res = await alice.call("POST", `/trades/${tradeId}/accept`);
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe("ITEMS_UNAVAILABLE");
+    expect(res.body.failures).toEqual([expect.objectContaining({ itemId: b1, reason: "NOT_OWNED" })]);
+    const after = await alice.call("GET", `/trades/${tradeId}`);
+    expect(after.body.status).toBe("NEGOTIATING");
+    expect(after.body.acceptedByProposerAt).toBeNull();
+  });
+
+  it("rolls back the acceptor's reservations when the other side is unavailable", async () => {
+    const { bob, a1, b1, tradeId } = await basicTrade();
+    // Simulate Alice's offered item vanishing (e.g. a bug or admin action) while its entry stays.
+    await raw`UPDATE items SET deleted_at = now(), reserved_by_trade_id = NULL WHERE id = ${a1}`;
+    const res = await bob.call("POST", `/trades/${tradeId}/accept`);
+    expect(res.status).toBe(409);
+    expect(res.body.failures).toEqual([expect.objectContaining({ itemId: a1, reason: "DELETED" })]);
+    expect((await itemState(b1)).reserved_by_trade_id).toBeNull(); // Bob's reservation was rolled back
+  });
+});
+
+describe("negotiation rules", () => {
+  it("only the owner can remove things from their side", async () => {
+    const { bob, tradeId } = await basicTrade();
+    const trade = await bob.call("GET", `/trades/${tradeId}`);
+    const aliceEntry = trade.body.entries.find((e: { side: string }) => e.side === "PROPOSER");
+    expect((await bob.call("DELETE", `/trades/${tradeId}/entries/${aliceEntry.id}`)).status).toBe(403);
+  });
+
+  it("removing your own item unlocks it", async () => {
+    const { alice, a1, tradeId } = await basicTrade();
+    const trade = await alice.call("GET", `/trades/${tradeId}`);
+    const entry = trade.body.entries.find((e: { item?: { id: string } }) => e.item?.id === a1);
+    expect((await alice.call("DELETE", `/trades/${tradeId}/entries/${entry.id}`)).status).toBe(200);
+    expect((await itemState(a1)).reserved_by_trade_id).toBeNull();
+  });
+
+  it("you can't add someone else's item", async () => {
+    const { bob, tradeId } = await basicTrade();
+    const alicesOther = await (await user()).item();
+    expect((await bob.call("POST", `/trades/${tradeId}/entries`, { itemId: alicesOther })).status).toBe(403);
+  });
+
+  it("only one money card per trade", async () => {
+    const { alice, bob, tradeId } = await basicTrade();
+    expect((await alice.call("POST", `/trades/${tradeId}/entries`, { money: { amountMinor: 500, currency: "USD" } })).status).toBe(200);
+    expect((await bob.call("POST", `/trades/${tradeId}/entries`, { money: { amountMinor: 100, currency: "USD" } })).status).toBe(409);
+  });
+
+  it("delisting a requested item auto-removes it with a system event", async () => {
+    const { bob, b1, tradeId } = await basicTrade();
+    expect((await bob.call("PATCH", `/items/${b1}`, { visibility: "PRIVATE" })).status).toBe(200);
+    const trade = await bob.call("GET", `/trades/${tradeId}`);
+    expect(trade.body.entries.some((e: { item?: { id: string } }) => e.item?.id === b1)).toBe(false);
+    const timeline = await bob.call("GET", `/trades/${tradeId}/timeline`);
+    expect(timeline.body.at(-1)).toMatchObject({ type: "ITEM_REMOVED", actor: null, payload: { reason: "MADE_PRIVATE" } });
+  });
+
+  it("can't delete or edit an item locked in a trade", async () => {
+    const { alice, a1 } = await basicTrade();
+    expect((await alice.call("DELETE", `/items/${a1}`)).status).toBe(409);
+    expect((await alice.call("PATCH", `/items/${a1}`, { name: "Switched!" })).status).toBe(409);
+  });
+
+  it("can't delist a requested item once the trade is LOCKED", async () => {
+    const { alice, bob, b1, tradeId } = await basicTrade();
+    await alice.call("POST", `/trades/${tradeId}/accept`);
+    expect((await bob.call("PATCH", `/items/${b1}`, { visibility: "PRIVATE" })).status).toBe(409);
+  });
+});
+
+describe("ending trades", () => {
+  it("decline unlocks everything, from LOCKED too", async () => {
+    const { alice, bob, a1, b1, tradeId } = await basicTrade();
+    await bob.call("POST", `/trades/${tradeId}/accept`);
+    const res = await alice.call("POST", `/trades/${tradeId}/decline`);
+    expect(res.body.status).toBe("DECLINED");
+    expect((await itemState(a1)).reserved_by_trade_id).toBeNull();
+    expect((await itemState(b1)).reserved_by_trade_id).toBeNull();
+    expect(res.body.allowedActions).toEqual([]);
+  });
+
+  it("only the proposer can cancel, and only before a freeze", async () => {
+    const { alice, bob, tradeId } = await basicTrade();
+    expect((await bob.call("POST", `/trades/${tradeId}/cancel`)).status).toBe(403);
+    await bob.call("POST", `/trades/${tradeId}/accept`);
+    expect((await alice.call("POST", `/trades/${tradeId}/cancel`)).status).toBe(409);
+  });
+
+  it("expired trades unlock on read and refuse actions", async () => {
+    const { alice, a1, tradeId } = await basicTrade();
+    await raw`UPDATE trades SET expires_at = now() - interval '1 minute' WHERE id = ${tradeId}`;
+    const view = await alice.call("GET", `/trades/${tradeId}`);
+    expect(view.body.status).toBe("EXPIRED");
+    expect((await itemState(a1)).reserved_by_trade_id).toBeNull();
+    expect((await alice.call("POST", `/trades/${tradeId}/accept`)).status).toBe(409);
+  });
+
+  it("an overdue trade doesn't block another trade's accept", async () => {
+    const { alice, bob, b1, tradeId } = await basicTrade();
+    // Bob commits b1 to a trade with Carol, which then goes overdue without anyone opening it.
+    const carol = await user("carol");
+    const c1 = await carol.item();
+    const stale = await bob.call("POST", "/trades", { recipientId: carol.id, offeredItemIds: [b1], requestedItemIds: [c1] });
+    await raw`UPDATE trades SET expires_at = now() - interval '1 minute' WHERE id = ${stale.body.id}`;
+    const res = await alice.call("POST", `/trades/${tradeId}/accept`);
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe("LOCKED");
+    void bob;
+  });
+});
+
+describe("concurrency", () => {
+  it("simultaneous accepts never double-transfer", async () => {
+    const { alice, bob, a1, b1, tradeId } = await basicTrade();
+    const results = await Promise.all([
+      alice.call("POST", `/trades/${tradeId}/accept`),
+      bob.call("POST", `/trades/${tradeId}/accept`),
+    ]);
+    expect(results.every((r) => r.status === 200)).toBe(true);
+    expect((await alice.call("GET", `/trades/${tradeId}`)).body.status).toBe("COMPLETED");
+    expect((await itemState(a1)).owner_id).toBe(bob.id);
+    expect((await itemState(b1)).owner_id).toBe(alice.id);
+  });
+
+  it("two trades racing for the same item: only one completes", async () => {
+    const bob = await user("bob");
+    const b1 = await bob.item();
+    const alice = await user("alice");
+    const carol = await user("carol");
+    const t1 = await alice.call("POST", "/trades", { recipientId: bob.id, offeredItemIds: [await alice.item()], requestedItemIds: [b1] });
+    const t2 = await carol.call("POST", "/trades", { recipientId: bob.id, offeredItemIds: [await carol.item()], requestedItemIds: [b1] });
+    const results = await Promise.all([
+      bob.call("POST", `/trades/${t1.body.id}/accept`),
+      bob.call("POST", `/trades/${t2.body.id}/accept`),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+  });
+});
+
+describe("chat", () => {
+  it("is open while negotiating and after completion, closed after decline", async () => {
+    const { alice, bob, tradeId } = await basicTrade();
+    expect((await alice.call("POST", `/trades/${tradeId}/messages`, { body: "Hi!" })).status).toBe(201);
+    await bob.call("POST", `/trades/${tradeId}/decline`);
+    expect((await alice.call("POST", `/trades/${tradeId}/messages`, { body: "Wait" })).status).toBe(409);
+    const timeline = await bob.call("GET", `/trades/${tradeId}/timeline`);
+    expect(timeline.body.find((t: { kind: string }) => t.kind === "message").body).toBe("Hi!");
+  });
+
+  it("notifies the other party", async () => {
+    const { alice, bob, tradeId } = await basicTrade();
+    await alice.call("POST", `/trades/${tradeId}/messages`, { body: "Hello Bob" });
+    const notes = await bob.call("GET", "/notifications");
+    expect(notes.body[0]).toMatchObject({ kind: "message", preview: "Hello Bob", actor: { id: alice.id } });
+    expect((await bob.call("GET", "/notifications/unread-count")).body.count).toBe(2); // proposal + message
+  });
+});
+
+describe("contacts", () => {
+  it("stay hidden until shared or completed", async () => {
+    const { alice, bob, tradeId } = await basicTrade();
+    await alice.call("POST", "/me/contacts", { kind: "PHONE", value: "+1 555 0100" });
+    expect((await bob.call("GET", `/trades/${tradeId}`)).body.theirContacts).toBeNull();
+    await alice.call("POST", `/trades/${tradeId}/share-contact`);
+    expect((await bob.call("GET", `/trades/${tradeId}`)).body.theirContacts).toHaveLength(1);
+    // Sharing is one-way: Alice still can't see Bob's.
+    expect((await alice.call("GET", `/trades/${tradeId}`)).body.theirContacts).toBeNull();
+  });
+});

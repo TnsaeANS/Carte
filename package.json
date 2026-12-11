@@ -1,0 +1,15 @@
+{
+  "name": "tradecards",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @tradecards/api --filter @tradecards/web dev",
+    "build": "pnpm --filter @tradecards/web build",
+    "start": "pnpm --filter @tradecards/api start",
+    "test": "pnpm --filter @tradecards/api test",
+    "typecheck": "pnpm -r typecheck",
+    "db:generate": "pnpm --filter @tradecards/api db:generate",
+    "db:migrate": "pnpm --filter @tradecards/api db:migrate",
+    "db:seed": "pnpm --filter @tradecards/api db:seed"
+  }
+}
