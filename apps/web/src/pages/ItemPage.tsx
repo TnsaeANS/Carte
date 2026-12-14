@@ -2,7 +2,7 @@ import { Link, useParams } from "react-router";
 import { useItem, useMe } from "../api/hooks";
 import { PhotoViewer } from "../components/PhotoViewer";
 import { ErrorText } from "../components/ErrorText";
-import { conditionLabel, rarityLabel } from "../lib/format";
+import { conditionLabel } from "../lib/format";
 
 export function ItemPage() {
   const { id = "" } = useParams();
@@ -26,12 +26,6 @@ export function ItemPage() {
           <dd>{conditionLabel[item.condition]}</dd>
           <dt>Category</dt>
           <dd>{item.category}</dd>
-          {item.rarity && (
-            <>
-              <dt>Rarity</dt>
-              <dd>{rarityLabel[item.rarity]}</dd>
-            </>
-          )}
           {item.authenticityNotes && (
             <>
               <dt>Authenticity</dt>

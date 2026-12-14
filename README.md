@@ -10,9 +10,9 @@ Design notes: [docs/DESIGN.md](docs/DESIGN.md).
 ## What's in the MVP
 
 - Accounts (email + password, session cookies)
-- Your inventory: add/edit/delete items, public or private, up to 5 image URLs (3 placeholder photos until uploads exist), condition, rarity
+- Your inventory: add/edit/delete items, public or private, up to 5 image URLs (3 placeholder photos until uploads exist), condition
 - Browse & search public cards by text, category and condition; user profiles with their public items
-- Trades: propose (items and/or money) → **Add** / **Ask for more** → **Accept** (freezes the offer) → **Accept** (completes) — or **Decline** any time
+- Trades: propose (items and/or money) → **Add** / **Ask for more** → **Done** (passes the turn) → **Accept** (freezes the offer) → **Accept** (completes) — or **Decline** any time
 - Item locking that can't be abused, atomic transfers, automatic expiry (max 7 days)
 - One timeline per trade with system events and chat interleaved
 - Contact info revealed automatically on completion (or shared early by choice)

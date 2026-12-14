@@ -1,4 +1,4 @@
-import type { Category, Condition, Item, Rarity, Visibility } from "@tradecards/shared";
+import type { Category, Condition, Item, Visibility } from "@tradecards/shared";
 import { asc, eq, inArray } from "drizzle-orm";
 import type { DbOrTx } from "../../db/client";
 import { itemImages, items, users } from "../../db/schema";
@@ -37,7 +37,6 @@ export function toItem(item: ItemRow, ownerName: string, imageUrls: string[]): I
     description: item.description,
     category: item.category as Category,
     condition: item.condition as Condition,
-    rarity: item.rarity as Rarity | null,
     authenticityNotes: item.authenticityNotes,
     visibility: item.visibility as Visibility,
     inTrade: item.reservedByTradeId !== null,

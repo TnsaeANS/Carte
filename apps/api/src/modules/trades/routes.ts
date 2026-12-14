@@ -45,6 +45,7 @@ export async function tradeRoutes(app: FastifyInstance) {
 
   action("/trades/:id/entries", (u, t, body) => engine.addEntry(db, u, t, parse(addEntrySchema, body)));
   action("/trades/:id/ask-more", (u, t, body) => engine.askForMore(db, u, t, parse(askMoreSchema, body ?? {}).message));
+  action("/trades/:id/end-turn", (u, t) => engine.endTurn(db, u, t));
   action("/trades/:id/accept", (u, t) => engine.acceptTrade(db, u, t));
   action("/trades/:id/decline", (u, t) => engine.declineTrade(db, u, t));
   action("/trades/:id/cancel", (u, t) => engine.cancelTrade(db, u, t));

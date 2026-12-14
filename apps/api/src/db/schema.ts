@@ -82,6 +82,8 @@ export const trades = pgTable(
       .notNull()
       .references(() => users.id),
     status: text("status").notNull().default("NEGOTIATING"),
+    /** Whose turn it is while NEGOTIATING. Proposing is the proposer's first turn, so the recipient goes next. */
+    turn: text("turn").notNull().default("RECIPIENT"),
     expiresAt: ts("expires_at").notNull(),
     acceptedByProposerAt: ts("accepted_by_proposer_at"),
     acceptedByRecipientAt: ts("accepted_by_recipient_at"),
@@ -104,6 +106,7 @@ export const trades = pgTable(
       "trades_status_chk",
       sql`${t.status} IN ('NEGOTIATING','LOCKED','COMPLETED','DECLINED','EXPIRED','CANCELLED')`,
     ),
+    check("trades_turn_chk", sql`${t.turn} IN ('PROPOSER','RECIPIENT')`),
     check("trades_distinct_parties_chk", sql`${t.proposerId} <> ${t.recipientId}`),
     // LOCKED means exactly one side has accepted; COMPLETED means both have.
     check(
@@ -127,6 +130,7 @@ export const items = pgTable(
     description: text("description").notNull().default(""),
     category: text("category").notNull(),
     condition: text("condition").notNull(),
+    /** Retired: no longer read or written by the app. Kept so existing values aren't lost. */
     rarity: text("rarity"),
     authenticityNotes: text("authenticity_notes"),
     /** Who can see it. Independent of locking. */

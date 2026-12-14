@@ -3,7 +3,6 @@ import type {
   Category,
   Condition,
   ContactKind,
-  Rarity,
   Side,
   TradeEventType,
   TradeStatus,
@@ -45,7 +44,6 @@ export interface Item {
   description: string;
   category: Category;
   condition: Condition;
-  rarity: Rarity | null;
   authenticityNotes: string | null;
   visibility: Visibility;
   /** True while reserved by an active trade. */
@@ -77,6 +75,7 @@ export type TradeAction =
   | "ADD"
   | "REMOVE"
   | "ASK_MORE"
+  | "END_TURN"
   | "ACCEPT"
   | "DECLINE"
   | "CANCEL"
@@ -90,6 +89,8 @@ export interface Trade {
   proposer: UserSummary;
   recipient: UserSummary;
   status: TradeStatus;
+  /** Whose turn it is to change the offer. Only meaningful while NEGOTIATING. */
+  turn: Side;
   expiresAt: string;
   acceptedByProposerAt: string | null;
   acceptedByRecipientAt: string | null;

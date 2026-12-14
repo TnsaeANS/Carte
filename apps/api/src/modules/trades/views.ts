@@ -23,8 +23,12 @@ export function allowedActions(
 
   switch (trade.status as TradeStatus) {
     case "NEGOTIATING":
-      actions.push("ADD", "REMOVE", "ASK_MORE");
-      if (canAccept) actions.push("ACCEPT");
+      // Only the side whose turn it is can change or accept the offer. Everything else stays open to both.
+      if (trade.turn === side) {
+        actions.push("ADD", "REMOVE", "END_TURN");
+        if (canAccept) actions.push("ACCEPT");
+      }
+      actions.push("ASK_MORE");
       actions.push("DECLINE");
       if (side === "PROPOSER") actions.push("CANCEL");
       actions.push("MESSAGE");
@@ -103,6 +107,7 @@ export async function getTrade(db: Db, viewerId: string, tradeId: string): Promi
     proposer: { id: trade.proposerId, displayName: row.proposerName },
     recipient: { id: trade.recipientId, displayName: row.recipientName },
     status: trade.status as TradeStatus,
+    turn: trade.turn as Side,
     expiresAt: trade.expiresAt.toISOString(),
     acceptedByProposerAt: iso(trade.acceptedByProposerAt),
     acceptedByRecipientAt: iso(trade.acceptedByRecipientAt),

@@ -217,7 +217,6 @@ label.checkbox input { width: auto; }
   position: absolute; top: 13px; right: 13px; width: 26px; height: 26px; border: 0; border-radius: 999px;
   background: rgb(31 43 24 / 0.7); color: #f3ffe1; cursor: pointer; font-family: var(--font-mono); font-size: 0.8rem; font-weight: 500; z-index: 1;
 }
-.card-rarity { position: absolute; bottom: 5px; left: 5px; background: var(--fern); color: var(--on-fern); font-size: 0.68rem; padding: 0 7px; border-radius: 999px; font-weight: 600; }
 .card-body { padding: 0.45rem 0.2rem 0.15rem; }
 .card-title { font-family: var(--font-pixel); font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card-meta { font-size: 0.75rem; color: var(--muted); text-transform: capitalize; }
@@ -281,6 +280,10 @@ a.list-row:hover { box-shadow: 0 0 0 2px var(--lime); background: var(--mint); }
 .zone-title { font-family: var(--font-pixel); font-size: 0.95rem; color: var(--fern); text-align: center; margin-bottom: 12px; }
 [data-theme="dark"] .zone-title { color: var(--lime); }
 .zone-hint { font-size: 0.75rem; color: var(--muted); text-align: center; margin: -6px 0 12px; }
+/* Your turn is over: grey the cards but keep the text readable. Cards still open on click. */
+.zone.waiting { background: var(--surface); }
+.zone.waiting .zone-title { color: var(--muted); }
+.zone.waiting .zone-cards { filter: grayscale(1); opacity: 0.5; }
 /* Cards centre and grow outwards from the middle, like centred text. */
 .zone-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px; min-height: 160px; align-items: flex-start; }
 .zone-cards .card { width: 132px; }

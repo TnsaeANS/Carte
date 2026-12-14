@@ -1,4 +1,4 @@
-import type { Condition, Money, Rarity, TradeEventType, TradeStatus } from "@tradecards/shared";
+import type { Condition, Money, TradeEventType, TradeStatus } from "@tradecards/shared";
 
 export function formatMoney(m: Money) {
   try {
@@ -21,14 +21,6 @@ export const conditionLabel: Record<Condition, string> = {
   GOOD: "Good",
   FAIR: "Fair",
   POOR: "Poor",
-};
-
-export const rarityLabel: Record<Rarity, string> = {
-  COMMON: "Common",
-  UNCOMMON: "Uncommon",
-  RARE: "Rare",
-  EPIC: "Epic",
-  LEGENDARY: "Legendary",
 };
 
 export const statusLabel: Record<TradeStatus, string> = {
@@ -73,6 +65,8 @@ export function describeEvent(type: TradeEventType, who: string, payload: Record
       return `${who} removed ${money}`;
     case "ASKED_FOR_MORE":
       return `${who} asked for more${payload.message ? `: “${payload.message as string}”` : ""}`;
+    case "TURN_ENDED":
+      return `${who} finished ${who === "You" ? "your" : "their"} turn`;
     case "ACCEPTED":
       return `${who} accepted`;
     case "OFFER_FROZEN":

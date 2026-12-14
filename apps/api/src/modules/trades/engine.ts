@@ -35,6 +35,24 @@ function requireStatus(trade: TradeRow, ...allowed: string[]) {
   }
 }
 
+/** Only the side whose turn it is may change the offer or be the first to accept it. */
+function requireTurn(trade: TradeRow, userId: string) {
+  if (trade.turn !== sideOf(trade, userId)) {
+    throw conflict("NOT_YOUR_TURN", "It's the other trader's turn. You can make changes again once they're done.");
+  }
+}
+
+/** Hand the turn to the other side. The caller must hold the trade lock and record the event. */
+async function passTurn(tx: Tx, trade: TradeRow, userId: string) {
+  const from = sideOf(trade, userId);
+  const updated = await tx
+    .update(trades)
+    .set({ turn: from === "PROPOSER" ? "RECIPIENT" : "PROPOSER" })
+    .where(and(eq(trades.id, trade.id), eq(trades.status, "NEGOTIATING"), eq(trades.turn, from)))
+    .returning({ id: trades.id });
+  if (updated.length !== 1) throw conflict("INVALID_TRADE_STATE", "The trade changed. Refresh and try again.");
+}
+
 async function lockTrade(tx: Tx, tradeId: string) {
   const [trade] = await tx.select().from(trades).where(eq(trades.id, tradeId)).for("update");
   if (!trade) throw notFound("Trade");
@@ -189,6 +207,7 @@ export async function proposeTrade(db: Db, proposerId: string, input: ProposeTra
       .values({
         proposerId,
         recipientId: input.recipientId,
+        turn: "RECIPIENT", // proposing was the proposer's turn
         expiresAt: new Date(Date.now() + input.expiresInHours * 3_600_000),
       })
       .returning();
@@ -265,6 +284,7 @@ export async function proposeTrade(db: Db, proposerId: string, input: ProposeTra
 export async function addEntry(db: Db, userId: string, tradeId: string, input: AddEntryInput) {
   return withTrade(db, tradeId, userId, async (tx, trade) => {
     requireStatus(trade, "NEGOTIATING");
+    requireTurn(trade, userId);
     const side = sideOf(trade, userId);
 
     if ("money" in input) {
@@ -325,6 +345,7 @@ export async function addEntry(db: Db, userId: string, tradeId: string, input: A
 export async function removeEntry(db: Db, userId: string, tradeId: string, entryId: string) {
   return withTrade(db, tradeId, userId, async (tx, trade) => {
     requireStatus(trade, "NEGOTIATING");
+    requireTurn(trade, userId);
     const side = sideOf(trade, userId);
     const [entry] = await tx
       .select()
@@ -360,17 +381,38 @@ export async function removeEntry(db: Db, userId: string, tradeId: string, entry
   });
 }
 
-/** "Your side isn't worth it." A message + notification; never touches the offer. */
+/** "I'm done with my turn." Hands the turn over; with no changes made, it's a pass. */
+export async function endTurn(db: Db, userId: string, tradeId: string) {
+  return withTrade(db, tradeId, userId, async (tx, trade) => {
+    requireStatus(trade, "NEGOTIATING");
+    requireTurn(trade, userId);
+    await passTurn(tx, trade, userId);
+    await recordEvent(tx, {
+      trade,
+      actorId: userId,
+      type: "TURN_ENDED",
+      payload: { side: sideOf(trade, userId) },
+      notify: [otherParty(trade, userId)],
+    });
+  });
+}
+
+/**
+ * "Your side isn't worth it." A message + notification; never touches the offer.
+ * On your own turn it also ends the turn, so the other side can respond. While waiting it's just a nudge.
+ */
 export async function askForMore(db: Db, userId: string, tradeId: string, message?: string) {
   return withTrade(db, tradeId, userId, async (tx, trade) => {
     requireStatus(trade, "NEGOTIATING");
     const now = new Date();
+    const endedTurn = trade.turn === sideOf(trade, userId);
+    if (endedTurn) await passTurn(tx, trade, userId);
     await tx.update(trades).set({ lastAskedMoreAt: now, lastAskedMoreBy: userId }).where(eq(trades.id, trade.id));
     await recordEvent(tx, {
       trade,
       actorId: userId,
       type: "ASKED_FOR_MORE",
-      payload: message ? { message } : {},
+      payload: { ...(message ? { message } : {}), endedTurn },
       notify: [otherParty(trade, userId)],
     });
   });
@@ -379,7 +421,7 @@ export async function askForMore(db: Db, userId: string, tradeId: string, messag
 // ---------- accept ----------
 
 /**
- * Accept #1 (from NEGOTIATING): freeze the offer → LOCKED. Reserves only the ACCEPTOR's own items.
+ * Accept #1 (from NEGOTIATING, on your turn): freeze the offer → LOCKED. Reserves only the ACCEPTOR's own items.
  * Accept #2 (from LOCKED, by the other party): reserve their items, transfer everything → COMPLETED.
  * If any item can't be traded, nothing changes and a 409 lists the failures.
  */
@@ -390,6 +432,7 @@ export async function acceptTrade(db: Db, userId: string, tradeId: string) {
     const side = sideOf(trade, userId);
     const myAcceptedAt = side === "PROPOSER" ? trade.acceptedByProposerAt : trade.acceptedByRecipientAt;
     if (myAcceptedAt) throw conflict("ALREADY_ACCEPTED", "You already accepted. Waiting for the other party.");
+    if (trade.status === "NEGOTIATING") requireTurn(trade, userId);
 
     const { entries } = await loadEntriesWithItems(tx, trade.id);
     if (!entries.some((e) => e.side === "PROPOSER") || !entries.some((e) => e.side === "RECIPIENT")) {

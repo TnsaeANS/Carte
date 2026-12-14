@@ -19,7 +19,6 @@ export async function listingRoutes(app: FastifyInstance) {
     ];
     if (q.category) filters.push(eq(items.category, q.category));
     if (q.condition) filters.push(eq(items.condition, q.condition));
-    if (q.rarity) filters.push(eq(items.rarity, q.rarity));
     if (q.q) {
       const pattern = `%${q.q.replace(/[%_\\]/g, "\\$&")}%`;
       filters.push(or(ilike(items.name, pattern), ilike(items.description, pattern))!);

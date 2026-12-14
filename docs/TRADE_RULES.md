@@ -38,6 +38,18 @@ NEGOTIATING ──accept #1──▶ LOCKED ──accept #2──▶ COMPLETED
 - **COMPLETED**: ownership has been transferred. Chat stays open; receipt confirmation happens here.
 - **DECLINED / EXPIRED / CANCELLED**: terminal and read-only. All locks are released.
 
+### Turns
+
+While NEGOTIATING, exactly one side has the turn (`trades.turn`). Proposing is the proposer's first turn, so the recipient goes next.
+
+- **Only the side whose turn it is** can Add, Remove or make Accept #1. Anything else gets `409 NOT_YOUR_TURN`.
+- You can make as many changes as you like in one turn. It ends when you press **Done** (End turn), or when you Ask for more.
+- Ending a turn without changing anything is a pass. There is no limit on passes.
+- The waiting side can still Decline, Cancel (proposer), Ask for more, chat and share contact info, so nobody is ever trapped.
+- A turn has no timer of its own; the trade's expiry covers it.
+- Turns don't apply once the trade is LOCKED: the party that hasn't accepted can always Accept or Decline.
+- Making an item private or deleting it (§6) isn't a trade action and works on either side's turn.
+
 ## 3. The locking rule (most important)
 
 > **An item is locked only when its owner commits it**: by proposing or adding it, or by pressing Accept.
@@ -57,10 +69,11 @@ Locks are taken with a conditional `UPDATE ... WHERE reserved_by_trade_id IS NUL
 | Action | Who | From state | Effect | Event(s) |
 |---|---|---|---|---|
 | Propose | anyone (not yourself) | — | Creates the trade; locks the proposer's offered items. Requested items must be the recipient's, public and unlocked. Both sides must be non-empty. | `TRADE_PROPOSED` |
-| Add | either party, **own side only** | NEGOTIATING | Adds your item (locks it) or money (if the trade has no money entry yet). | `ITEM_ADDED` / `MONEY_ADDED` |
-| Remove | either party, **own side only** | NEGOTIATING | Removes the entry and unlocks your item. | `ITEM_REMOVED` / `MONEY_REMOVED` |
-| Ask for more | either party | NEGOTIATING | Sets `last_asked_more_*` and notifies. **Never touches the offer.** Optional message. | `ASKED_FOR_MORE` |
-| Accept #1 | either party | NEGOTIATING | Locks the acceptor's items, checks every item is still available → LOCKED. | `ACCEPTED`, `OFFER_FROZEN` |
+| Add | the party whose turn it is, **own side only** | NEGOTIATING | Adds your item (locks it) or money (if the trade has no money entry yet). | `ITEM_ADDED` / `MONEY_ADDED` |
+| Remove | the party whose turn it is, **own side only** | NEGOTIATING | Removes the entry and unlocks your item. | `ITEM_REMOVED` / `MONEY_REMOVED` |
+| Ask for more | either party | NEGOTIATING | Sets `last_asked_more_*` and notifies. **Never touches the offer.** Optional message. If it's your turn, this also ends it (payload `endedTurn: true`); otherwise it's only a nudge. | `ASKED_FOR_MORE` |
+| End turn | the party whose turn it is | NEGOTIATING | Gives the turn to the other side and notifies them. | `TURN_ENDED` |
+| Accept #1 | the party whose turn it is | NEGOTIATING | Locks the acceptor's items, checks every item is still available → LOCKED. | `ACCEPTED`, `OFFER_FROZEN` |
 | Accept #2 | the party that hasn't accepted | LOCKED | Locks their items, transfers every item to the other side (unlocked, `PRIVATE`) → COMPLETED. | `ACCEPTED`, `COMPLETED`, `CONTACT_REVEALED` |
 | Decline | either party | NEGOTIATING, LOCKED | Ends the trade, unlocks everything. **Always available — never trap a user.** Payload `afterAskMore` is true if the decliner had asked for more ("Decline (final)" in the UI). | `DECLINED` |
 | Cancel | proposer | NEGOTIATING | Same as decline. | `CANCELLED` |
@@ -70,7 +83,7 @@ Locks are taken with a conditional `UPDATE ... WHERE reserved_by_trade_id IS NUL
 | Report problem | either party | COMPLETED | Logs a problem with a reason. (Moderation queue: future.) | `PROBLEM_REPORTED` |
 | Message | either party | NEGOTIATING, LOCKED, COMPLETED | Chat. Max 2000 chars, 10/minute. | (none; it's a message) |
 
-Order of accepts doesn't matter. Two simultaneous accepts are serialized by the trade row lock: one becomes Accept #1, the other Accept #2.
+Either party can be the first to accept, on their turn. Simultaneous accepts are serialized by the trade row lock: the side with the turn makes Accept #1, and the other side's accept is either Accept #2 (if it ran second) or refused with `NOT_YOUR_TURN` (if it ran first).
 
 ## 5. Failed accept
 

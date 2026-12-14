@@ -1,18 +1,17 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CATEGORIES, CONDITIONS, MAX_IMAGES_PER_ITEM, RARITIES, type Item, type ItemInput } from "@tradecards/shared";
+import { CATEGORIES, CONDITIONS, MAX_IMAGES_PER_ITEM, type Item, type ItemInput } from "@tradecards/shared";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router";
 import { api } from "../api/client";
 import { keys, useItem } from "../api/hooks";
 import { ErrorText } from "../components/ErrorText";
-import { conditionLabel, rarityLabel } from "../lib/format";
+import { conditionLabel } from "../lib/format";
 
 const empty: ItemInput = {
   name: "",
   description: "",
   category: "cards",
   condition: "GOOD",
-  rarity: null,
   authenticityNotes: null,
   visibility: "PUBLIC",
   imageUrls: [],
@@ -85,17 +84,6 @@ export function ItemFormPage() {
             {CONDITIONS.map((c) => (
               <option key={c} value={c}>
                 {conditionLabel[c]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Rarity (optional)
-          <select value={form.rarity ?? ""} onChange={(e) => set("rarity", (e.target.value || null) as ItemInput["rarity"])}>
-            <option value="">—</option>
-            {RARITIES.map((r) => (
-              <option key={r} value={r}>
-                {rarityLabel[r]}
               </option>
             ))}
           </select>

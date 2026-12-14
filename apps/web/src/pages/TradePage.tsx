@@ -59,6 +59,10 @@ export function TradePage() {
   const iAccepted = !!(trade.mySide === "PROPOSER" ? trade.acceptedByProposerAt : trade.acceptedByRecipientAt);
   const active = trade.status === "NEGOTIATING" || trade.status === "LOCKED";
   const ended = trade.status === "DECLINED" || trade.status === "EXPIRED" || trade.status === "CANCELLED";
+  // For wording only. What you can actually do comes from allowedActions.
+  const negotiating = trade.status === "NEGOTIATING";
+  const myTurn = negotiating && trade.turn === trade.mySide;
+  const waitingForTurn = negotiating && !myTurn;
   const iAskedMore = trade.lastAskedMoreBy === me.id;
   const sideEmpty = myEntries.length === 0;
   const entryForItem = new Map(trade.entries.flatMap((e) => (e.item ? [[e.item.id, e.id] as const] : [])));
@@ -113,7 +117,14 @@ export function TradePage() {
           <Zone title={`${them.displayName} gives`} entries={theirEntries} onOpen={(item, entryId) => setPop({ kind: "item", item, entryId })} />
           <Zone
             title="You give"
-            hint={can("ADD") ? "Tap a card in your inventory to play it here" : undefined}
+            hint={
+              waitingForTurn
+                ? `You’re done for now. Waiting for ${them.displayName} to finish their turn.`
+                : can("ADD")
+                  ? "Your turn. Tap a card in your inventory to play it here, then press Done."
+                  : undefined
+            }
+            waiting={waitingForTurn}
             entries={myEntries}
             onOpen={(item, entryId) => setPop({ kind: "item", item, entryId })}
             onRemove={can("REMOVE") ? removeEntry : undefined}
@@ -122,8 +133,13 @@ export function TradePage() {
 
         <div className="action-bar">
           {can("ASK_MORE") && (
-            <button className="btn accent" disabled={act.isPending} onClick={() => setPop({ kind: "askMore" })}>
+            <button className="btn" disabled={act.isPending} onClick={() => setPop({ kind: "askMore" })}>
               Request more
+            </button>
+          )}
+          {can("END_TURN") && (
+            <button className="btn accent" disabled={act.isPending} onClick={() => run({ path: "/end-turn" })}>
+              Done with my turn
             </button>
           )}
           {can("CONFIRM_RECEIPT") && (
@@ -156,7 +172,7 @@ export function TradePage() {
               {trade.status === "LOCKED" ? "Accept & complete" : "Accept"}
             </button>
           ) : (
-            trade.status === "LOCKED" && (
+            (trade.status === "LOCKED" || waitingForTurn) && (
               <button className="btn" disabled>
                 Waiting for {them.displayName}…
               </button>
@@ -256,7 +272,7 @@ export function TradePage() {
       {pop?.kind === "askMore" && (
         <TextDialog
           title={`Ask ${them.displayName} for more?`}
-          body="Nothing on the table changes. They get a notification and can add something."
+          body={`Nothing on the table changes. They get a notification and can add something.${myTurn ? " This also ends your turn." : ""}`}
           placeholder="Optional: what would make it worth it?"
           confirmLabel="Send request"
           onSubmit={(text) => run({ path: "/ask-more", body: { message: text || undefined } })}
@@ -325,20 +341,27 @@ function TradeHeader({ trade, them, active }: { trade: Trade; them: UserSummary;
 function Zone({
   title,
   hint,
+  waiting,
   entries,
   onOpen,
   onRemove,
 }: {
   title: string;
   hint?: string;
+  /** Greyed out: this side is done and waiting for the other trader. */
+  waiting?: boolean;
   entries: TradeEntry[];
   onOpen: (item: Item, entryId: string) => void;
   onRemove?: (entryId: string) => void;
 }) {
   return (
-    <div className="zone">
+    <div className={`zone ${waiting ? "waiting" : ""}`}>
       <div className="zone-title">{title}</div>
-      {hint && <div className="zone-hint">{hint}</div>}
+      {hint && (
+        <div className="zone-hint" role="status">
+          {hint}
+        </div>
+      )}
       <div className="zone-cards">
         {entries.length === 0 && <span className="zone-empty">Nothing on this side yet</span>}
         {entries.map((e) =>

@@ -1,0 +1,2 @@
+ALTER TABLE "trades" ADD COLUMN "turn" text DEFAULT 'RECIPIENT' NOT NULL;--> statement-breakpoint
+ALTER TABLE "trades" ADD CONSTRAINT "trades_turn_chk" CHECK ("trades"."turn" IN ('PROPOSER','RECIPIENT'));

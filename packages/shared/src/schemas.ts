@@ -7,7 +7,6 @@ import {
   MAX_IMAGES_PER_ITEM,
   MAX_MESSAGE_LENGTH,
   MAX_TRADE_HOURS,
-  RARITIES,
   VISIBILITIES,
 } from "./enums";
 
@@ -41,7 +40,6 @@ export const itemInputSchema = z.object({
   description: z.string().trim().max(2000).default(""),
   category: z.enum(CATEGORIES),
   condition: z.enum(CONDITIONS),
-  rarity: z.enum(RARITIES).nullable().optional(),
   authenticityNotes: z.string().trim().max(1000).nullable().optional(),
   visibility: z.enum(VISIBILITIES).default("PRIVATE"),
   imageUrls: z.array(z.string().url().max(2000)).max(MAX_IMAGES_PER_ITEM).default([]),
@@ -54,7 +52,6 @@ export const listingsQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
   category: z.enum(CATEGORIES).optional(),
   condition: z.enum(CONDITIONS).optional(),
-  rarity: z.enum(RARITIES).optional(),
   limit: z.coerce.number().int().min(1).max(60).default(24),
   offset: z.coerce.number().int().min(0).default(0),
 });

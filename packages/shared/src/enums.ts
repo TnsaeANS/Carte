@@ -16,9 +16,6 @@ export type Category = (typeof CATEGORIES)[number];
 export const CONDITIONS = ["NEW", "LIKE_NEW", "GOOD", "FAIR", "POOR"] as const;
 export type Condition = (typeof CONDITIONS)[number];
 
-export const RARITIES = ["COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY"] as const;
-export type Rarity = (typeof RARITIES)[number];
-
 export const VISIBILITIES = ["PRIVATE", "PUBLIC"] as const;
 export type Visibility = (typeof VISIBILITIES)[number];
 
@@ -50,6 +47,7 @@ export const TRADE_EVENT_TYPES = [
   "MONEY_ADDED",
   "MONEY_REMOVED",
   "ASKED_FOR_MORE",
+  "TURN_ENDED",
   "ACCEPTED",
   "OFFER_FROZEN",
   "COMPLETED",

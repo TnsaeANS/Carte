@@ -25,6 +25,13 @@ async function basicTrade() {
   return { alice, bob, a1, b1, tradeId: res.body.id as string };
 }
 
+/** Same, but Bob has passed, so it's Alice's turn. */
+async function tradeOnAlicesTurn() {
+  const t = await basicTrade();
+  expect((await t.bob.call("POST", `/trades/${t.tradeId}/end-turn`)).status).toBe(200);
+  return t;
+}
+
 describe("propose", () => {
   it("reserves the proposer's items but NOT the requested items", async () => {
     const { a1, b1, tradeId } = await basicTrade();
@@ -104,6 +111,8 @@ describe("full trade", () => {
     expect(added.status).toBe(200);
     expect((await itemState(a2)).reserved_by_trade_id).toBe(tradeId);
 
+    expect((await alice.call("POST", `/trades/${tradeId}/end-turn`)).status).toBe(200);
+
     // Bob accepts first → LOCKED, Bob's item now reserved.
     const locked = await bob.call("POST", `/trades/${tradeId}/accept`);
     expect(locked.body.status).toBe("LOCKED");
@@ -131,6 +140,7 @@ describe("full trade", () => {
       "TRADE_PROPOSED",
       "ASKED_FOR_MORE",
       "ITEM_ADDED",
+      "TURN_ENDED",
       "ACCEPTED",
       "OFFER_FROZEN",
       "ACCEPTED",
@@ -159,14 +169,14 @@ describe("full trade", () => {
 
 describe("griefing protection", () => {
   it("proposer accepting first does NOT lock the recipient's items", async () => {
-    const { alice, b1, tradeId } = await basicTrade();
+    const { alice, b1, tradeId } = await tradeOnAlicesTurn();
     const res = await alice.call("POST", `/trades/${tradeId}/accept`);
     expect(res.body.status).toBe("LOCKED");
     expect((await itemState(b1)).reserved_by_trade_id).toBeNull();
   });
 
   it("recipient accepting second reserves and transfers atomically", async () => {
-    const { alice, bob, b1, tradeId } = await basicTrade();
+    const { alice, bob, b1, tradeId } = await tradeOnAlicesTurn();
     await alice.call("POST", `/trades/${tradeId}/accept`);
     const res = await bob.call("POST", `/trades/${tradeId}/accept`);
     expect(res.body.status).toBe("COMPLETED");
@@ -176,7 +186,7 @@ describe("griefing protection", () => {
 
 describe("failed accept", () => {
   it("leaves the trade unchanged when a requested item was traded elsewhere", async () => {
-    const { alice, bob, b1, tradeId } = await basicTrade();
+    const { alice, bob, b1, tradeId } = await tradeOnAlicesTurn();
     // Carol also wants b1; Bob completes that trade first.
     const carol = await user("carol");
     const c1 = await carol.item();
@@ -217,7 +227,7 @@ describe("negotiation rules", () => {
   });
 
   it("removing your own item unlocks it", async () => {
-    const { alice, a1, tradeId } = await basicTrade();
+    const { alice, a1, tradeId } = await tradeOnAlicesTurn();
     const trade = await alice.call("GET", `/trades/${tradeId}`);
     const entry = trade.body.entries.find((e: { item?: { id: string } }) => e.item?.id === a1);
     expect((await alice.call("DELETE", `/trades/${tradeId}/entries/${entry.id}`)).status).toBe(200);
@@ -231,9 +241,12 @@ describe("negotiation rules", () => {
   });
 
   it("only one money card per trade", async () => {
-    const { alice, bob, tradeId } = await basicTrade();
+    const { alice, bob, tradeId } = await tradeOnAlicesTurn();
     expect((await alice.call("POST", `/trades/${tradeId}/entries`, { money: { amountMinor: 500, currency: "USD" } })).status).toBe(200);
-    expect((await bob.call("POST", `/trades/${tradeId}/entries`, { money: { amountMinor: 100, currency: "USD" } })).status).toBe(409);
+    await alice.call("POST", `/trades/${tradeId}/end-turn`);
+    const second = await bob.call("POST", `/trades/${tradeId}/entries`, { money: { amountMinor: 100, currency: "USD" } });
+    expect(second.status).toBe(409);
+    expect(second.body.error).toBe("MONEY_EXISTS");
   });
 
   it("delisting a requested item auto-removes it with a system event", async () => {
@@ -252,9 +265,64 @@ describe("negotiation rules", () => {
   });
 
   it("can't delist a requested item once the trade is LOCKED", async () => {
-    const { alice, bob, b1, tradeId } = await basicTrade();
+    const { alice, bob, b1, tradeId } = await tradeOnAlicesTurn();
     await alice.call("POST", `/trades/${tradeId}/accept`);
     expect((await bob.call("PATCH", `/items/${b1}`, { visibility: "PRIVATE" })).status).toBe(409);
+  });
+});
+
+describe("turns", () => {
+  it("starts with the recipient; the proposer waits but is never trapped", async () => {
+    const { alice, bob, a1, tradeId } = await basicTrade();
+    const waiting = (await alice.call("GET", `/trades/${tradeId}`)).body;
+    expect(waiting.turn).toBe("RECIPIENT");
+    for (const a of ["ADD", "REMOVE", "ACCEPT", "END_TURN"]) expect(waiting.allowedActions).not.toContain(a);
+    for (const a of ["DECLINE", "CANCEL", "MESSAGE", "ASK_MORE"]) expect(waiting.allowedActions).toContain(a);
+    expect((await bob.call("GET", `/trades/${tradeId}`)).body.allowedActions).toEqual(
+      expect.arrayContaining(["ADD", "REMOVE", "ACCEPT", "END_TURN"]),
+    );
+
+    // The engine refuses too, and nothing changes.
+    const a2 = await alice.item();
+    const myEntry = waiting.entries.find((e: { side: string }) => e.side === "PROPOSER").id;
+    const refused = [
+      await alice.call("POST", `/trades/${tradeId}/entries`, { itemId: a2 }),
+      await alice.call("DELETE", `/trades/${tradeId}/entries/${myEntry}`),
+      await alice.call("POST", `/trades/${tradeId}/accept`),
+      await alice.call("POST", `/trades/${tradeId}/end-turn`),
+    ];
+    for (const r of refused) expect([r.status, r.body.error]).toEqual([409, "NOT_YOUR_TURN"]);
+    expect((await itemState(a2)).reserved_by_trade_id).toBeNull();
+    expect((await itemState(a1)).reserved_by_trade_id).toBe(tradeId);
+    expect((await alice.call("POST", `/trades/${tradeId}/decline`)).body.status).toBe("DECLINED");
+  });
+
+  it("lets you make several changes, then Done hands over and notifies", async () => {
+    const { alice, bob, tradeId } = await basicTrade();
+    for (let i = 0; i < 2; i++) {
+      const added = await bob.call("POST", `/trades/${tradeId}/entries`, { itemId: await bob.item() });
+      expect(added.body.turn).toBe("RECIPIENT"); // adding doesn't end the turn
+    }
+    const done = await bob.call("POST", `/trades/${tradeId}/end-turn`);
+    expect(done.body.turn).toBe("PROPOSER");
+    expect(done.body.allowedActions).not.toContain("ADD");
+    expect((await alice.call("GET", "/notifications")).body[0]).toMatchObject({ eventType: "TURN_ENDED", actor: { id: bob.id } });
+
+    // Alice passes without changing anything: back to Bob.
+    expect((await alice.call("POST", `/trades/${tradeId}/end-turn`)).body.turn).toBe("RECIPIENT");
+    expect((await bob.call("GET", `/trades/${tradeId}`)).body.allowedActions).toContain("ADD");
+  });
+
+  it("asking for more ends your own turn, but is only a nudge while waiting", async () => {
+    const { alice, bob, tradeId } = await basicTrade();
+    expect((await alice.call("POST", `/trades/${tradeId}/ask-more`)).body.turn).toBe("RECIPIENT");
+    expect((await bob.call("POST", `/trades/${tradeId}/ask-more`)).body.turn).toBe("PROPOSER");
+  });
+
+  it("can't end a turn once the offer is frozen", async () => {
+    const { alice, bob, tradeId } = await basicTrade();
+    await bob.call("POST", `/trades/${tradeId}/accept`);
+    expect((await alice.call("POST", `/trades/${tradeId}/end-turn`)).body.error).toBe("INVALID_TRADE_STATE");
   });
 });
 
@@ -286,7 +354,7 @@ describe("ending trades", () => {
   });
 
   it("an overdue trade doesn't block another trade's accept", async () => {
-    const { alice, bob, b1, tradeId } = await basicTrade();
+    const { alice, bob, b1, tradeId } = await tradeOnAlicesTurn();
     // Bob commits b1 to a trade with Carol, which then goes overdue without anyone opening it.
     const carol = await user("carol");
     const c1 = await carol.item();
@@ -306,10 +374,37 @@ describe("concurrency", () => {
       alice.call("POST", `/trades/${tradeId}/accept`),
       bob.call("POST", `/trades/${tradeId}/accept`),
     ]);
-    expect(results.every((r) => r.status === 200)).toBe(true);
+    // Bob has the turn, so his accept always lands. Alice's is Accept #2 if it ran after his, otherwise refused.
+    expect(results[1]!.status).toBe(200);
+    if (results[0]!.status !== 200) {
+      expect(results[0]!.body.error).toBe("NOT_YOUR_TURN");
+      expect((await alice.call("POST", `/trades/${tradeId}/accept`)).status).toBe(200);
+    }
     expect((await alice.call("GET", `/trades/${tradeId}`)).body.status).toBe("COMPLETED");
     expect((await itemState(a1)).owner_id).toBe(bob.id);
     expect((await itemState(b1)).owner_id).toBe(alice.id);
+  });
+
+  it("a double-clicked final accept completes once", async () => {
+    const { alice, bob, a1, b1, tradeId } = await basicTrade();
+    await bob.call("POST", `/trades/${tradeId}/accept`);
+    const results = await Promise.all([
+      alice.call("POST", `/trades/${tradeId}/accept`),
+      alice.call("POST", `/trades/${tradeId}/accept`),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect((await itemState(a1)).owner_id).toBe(bob.id);
+    expect((await itemState(b1)).owner_id).toBe(alice.id);
+  });
+
+  it("a double-clicked Done passes the turn only once", async () => {
+    const { bob, tradeId } = await basicTrade();
+    const results = await Promise.all([
+      bob.call("POST", `/trades/${tradeId}/end-turn`),
+      bob.call("POST", `/trades/${tradeId}/end-turn`),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect((await bob.call("GET", `/trades/${tradeId}`)).body.turn).toBe("PROPOSER");
   });
 
   it("two trades racing for the same item: only one completes", async () => {

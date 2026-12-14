@@ -69,8 +69,8 @@ await item(alexis.id, { name: "Leather Wallet", category: "clothing", condition:
 const helmet = await item(amanda.id, { name: "Bike Helmet", category: "other", condition: "LIKE_NEW", description: "Medium helmet, worn twice. No knocks." });
 const speaker = await item(amanda.id, { name: "Speaker", category: "electronics", description: "Small portable speaker, about 8 hours of battery." });
 await item(amanda.id, { name: "Bike Lights", category: "other", condition: "NEW" });
-await item(bob.id, { name: "Castle Siege", category: "games", condition: "LIKE_NEW", rarity: "EPIC" });
-await item(bob.id, { name: "Storm Golem", rarity: "RARE", condition: "NEW" });
+await item(bob.id, { name: "Castle Siege", category: "games", condition: "LIKE_NEW" });
+await item(bob.id, { name: "Storm Golem", condition: "NEW" });
 
 // Trade 1: Alexis offers the backpack and record for Drazil's jacket. The jacket isn't locked until Drazil commits it.
 const withAlexis = await proposeTrade(db, alexis.id, {

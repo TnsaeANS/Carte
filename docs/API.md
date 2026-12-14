@@ -29,7 +29,7 @@ Request schemas: `packages/shared/src/schemas.ts`. Response types: `packages/sha
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/listings?q=&category=&condition=&rarity=&limit=&offset=` | browse: public, unlocked, not deleted |
+| GET | `/listings?q=&category=&condition=&limit=&offset=` | browse: public, unlocked, not deleted |
 | POST | `/items` | create |
 | GET | `/items/:id` | public items, your own, or ones in your trades |
 | PATCH | `/items/:id` | edit / change visibility (see TRADE_RULES §6) |
@@ -38,6 +38,7 @@ Request schemas: `packages/shared/src/schemas.ts`. Response types: `packages/sha
 ## Trades
 
 Every action returns the updated trade view, including `allowedActions`.
+Adding, removing and the first accept need it to be your turn (`turn === mySide`), otherwise `409 NOT_YOUR_TURN` (see TRADE_RULES §2).
 
 | Method | Path | Event(s) written |
 |---|---|---|
@@ -47,7 +48,8 @@ Every action returns the updated trade view, including `allowedActions`.
 | GET | `/trades/:id/timeline` | — (events + messages merged) |
 | POST | `/trades/:id/entries` | `ITEM_ADDED` / `MONEY_ADDED` — body `{ itemId }` or `{ money: { amountMinor, currency } }` |
 | DELETE | `/trades/:id/entries/:entryId` | `ITEM_REMOVED` / `MONEY_REMOVED` |
-| POST | `/trades/:id/ask-more` | `ASKED_FOR_MORE` — body `{ message? }` |
+| POST | `/trades/:id/ask-more` | `ASKED_FOR_MORE` — body `{ message? }`. Also ends your turn if it's yours |
+| POST | `/trades/:id/end-turn` | `TURN_ENDED` |
 | POST | `/trades/:id/accept` | `ACCEPTED` + `OFFER_FROZEN`, or `ACCEPTED` + `COMPLETED` + `CONTACT_REVEALED` |
 | POST | `/trades/:id/decline` | `DECLINED` |
 | POST | `/trades/:id/cancel` | `CANCELLED` |

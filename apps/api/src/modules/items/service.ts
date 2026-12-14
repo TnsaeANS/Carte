@@ -17,7 +17,6 @@ export async function createItem(db: Db, ownerId: string, input: ItemInput) {
         description: input.description,
         category: input.category,
         condition: input.condition,
-        rarity: input.rarity ?? null,
         authenticityNotes: input.authenticityNotes ?? null,
         visibility: input.visibility,
       })

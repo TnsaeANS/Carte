@@ -73,13 +73,16 @@ Loaded from Google Fonts in `apps/web/index.html`.
 - **Sidebar "Trades"** has a dropdown listing your active trades (partner + status), oldest first so entries don't jump around.
 - **Chat** floats on the right, vertically centred, slightly transparent. Below 1100px wide it drops under the table.
 
+- **Turns**: after "Done with my turn", your zone and inventory grey out until the other trader finishes theirs (`.zone.waiting`).
+  The hint under "You give" always says whose turn it is, so grey is never the only signal.
+
 ## Confirmations
 
 Every action that ends or freezes a trade asks first (`components/Dialog.tsx`):
 - **Accept** explains the table will freeze (or, on the second accept, that items change hands).
 - **Decline** says it can't be undone, and offers "Ask for more instead" if you haven't asked yet.
 - **Cancel**, **Share my contact** and **Report a problem** confirm too.
-Adding or removing cards doesn't ask: it's instant and reversible.
+Adding or removing cards doesn't ask: it's instant and reversible. Ending your turn doesn't ask either; nothing is committed by it.
 
 ## Photos
 
