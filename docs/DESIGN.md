@@ -20,7 +20,7 @@ Tokens live at the top of `apps/web/src/styles.css`. Use the variables, not raw 
 |---|---|---|
 | `--bg` | `#FFFFFF` | Main body. Kept white on purpose so the page isn't wall-to-wall green. |
 | `--mint` | `#F3FFE1` | Table zones, pop-ups, subtle fills, light text on dark green |
-| `--sprout` | `#D9F7A9` | Sidebar, chat panel, money card, tags, "Negotiating" |
+| `--sprout` | `#D9F7A9` | Top bar, chat panel, money card, tags, "Negotiating" |
 | `--lime` | `#A9E34B` | Selected nav, "In play", committed/locked glow, "Completed" |
 | `--sky` | `#D6ECFF` | **Item cards**, "Waiting for final accept" |
 | `--fern` | `#4F772D` | Primary buttons (Accept), outlines, your chat bubbles |
@@ -31,7 +31,7 @@ Rules:
 - **No brown, no yellow/orange.** Both were tried and dropped.
 - Placeholder photo colours (in `ItemCard.tsx`) are muted blues, greens, teals and slates so they never clash with the light-blue card.
 - Lime means "committed". The frozen table gets a fern ring with a lime glow.
-- Dark mode exists (sidebar toggle) and uses darker versions of the same tokens.
+- Dark mode exists (toggle in the Menu) and uses darker versions of the same tokens.
 
 ## Type
 
@@ -51,26 +51,41 @@ Loaded from Google Fonts in `apps/web/index.html`.
 - Pop-ups spring in (`.pop`). All motion is turned off under `prefers-reduced-motion`.
 - Icons are 8×8 pixel SVGs drawn inline, recoloured with `currentColor`.
 
+## Navigation: one bar, pages and pop-outs
+
+There is no sidebar. Every page has the same top bar (`components/TopBar.tsx`): a big logo in the middle,
+and on the right **Log in**, or **Add item**, the notifications bell (with an unread count) and your initials, then the **Menu** dropdown.
+The Menu holds only what isn't already in the bar. On phones Add item shrinks to a + and the initials hide.
+Pages without the landing hero give the bar the same rolling bottom edge (`.topbar.curved`).
+
+- **Pages**: Home, Inventory and Trades (the list, the trade table, and building a new trade).
+- **Pop-outs**: everything else (log in, sign up, notifications, profiles, settings, item, add/edit item).
+  They open centred over the page you were on, and close with ×, Escape, a click outside, or Back.
+  Each has its own URL; opening one directly shows it over the homepage. Both lists live in `App.tsx`.
+- **Dropdowns** use `components/Select.tsx`, which matches the Menu. Don't use a native `<select>`.
+
 ## Trade page layout
 
 ```
-┌ sidebar ┐┌──────────── table ────────────┐┌─ chat ─┐
-│ Browse  ││ [AL] Alexis   status  2d left ││ floats │
-│ Invent. ││ ┌─ Alexis gives ─────────────┐ ││ right, │
-│ Trades ▾││ │   cards, centred           │ ││ centred│
-│  ├ Alexis│ └────────────────────────────┘ ││ vertic.│
-│  └ Amanda│ ┌─ You give ─────────────────┐ ││ see-   │
-│ Notif.  ││ │   cards, centred           │ ││ through│
-│ Profile ││ └────────────────────────────┘ ││ sprout │
-│ Settings││ [Request more][Decline][Accept]││        │
-│         ││ ◀ [Money][card][card][card] ▶  ││        │
-└─────────┘└───────────────────────────────┘└────────┘
+┌────── CARTE ─── [+ Add item][bell][DR][Menu ▾] ─┐
+│ ┌──────────── table ────────────┐ ┌─ chat ─┐    │
+│ │ [AL] Alexis   status  2d left │ │ floats │    │
+│ │ ┌─ Alexis gives ────────────┐ │ │ right, │    │
+│ │ │   cards, centred          │ │ │ centred│    │
+│ │ └───────────────────────────┘ │ │ vertic.│    │
+│ │ ┌─ You give ────────────────┐ │ │ see-   │    │
+│ │ │   cards, centred          │ │ │ through│    │
+│ │ └───────────────────────────┘ │ │ sprout │    │
+│ │ [More][Done][Decline][Accept] │ │        │    │
+│ │ ◀ [Money][card][card][card] ▶ │ │        │    │
+│ └───────────────────────────────┘ └────────┘    │
+└─────────────────────────────────────────────────┘
 ```
 
 - **Cards centre and grow from the middle**, like centred text in a document (`.zone-cards`: flex-wrap + justify-center).
 - **Inventory row** under the table: arrows at both ends page through all your items. The number per page fits the width.
   Tap a card to play it, tap again to take it back. Cards in another trade are dimmed with a lock and the partner's name.
-- **Sidebar "Trades"** has a dropdown listing your active trades (partner + status), oldest first so entries don't jump around.
+- **Menu → Trades** lists your active trades (partner + status), oldest first so entries don't jump around.
 - **Chat** floats on the right, vertically centred, slightly transparent. Below 1100px wide it drops under the table.
 
 - **Turns**: after "Done with my turn", your zone and inventory grey out until the other trader finishes theirs (`.zone.waiting`).
@@ -80,11 +95,7 @@ Loaded from Google Fonts in `apps/web/index.html`.
 
 ![Homepage](screenshots/home.png)
 
-The homepage (`/`) has no sidebar. It has its own top bar (`components/TopBar.tsx`):
-a **Menu** dropdown on the left (all the links, plus your active trades), the logo in the middle,
-and **Log in** (or **Add item** and your initials) on the right.
-
-Below it: a big headline (one word outlined in the pixel font, one underlined with a lime swoosh),
+Under the top bar: a big headline (one word outlined in the pixel font, one underlined with a lime swoosh),
 **Find** / **Give** links and a **Sign up** button, and item cards floating and gently bobbing around it.
 The cards hold flat SVG drawings (`components/Illustrations.tsx`) in the palette. There's no mascot, to stay professional.
 On phones the cards line up in a row above the headline. Then "How it works" in three steps, then Browse.

@@ -650,7 +650,7 @@ function ItemDialog({
           </span>
           <span className="spacer" />
           <div className="dialog-actions">
-            <Link className="btn link" to={`/items/${item.id}`}>
+            <Link className="btn link" to={`/items/${item.id}`} onClick={onClose}>
               Open item page
             </Link>
             <span className="grow" />

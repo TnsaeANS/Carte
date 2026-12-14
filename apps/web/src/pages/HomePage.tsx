@@ -1,10 +1,10 @@
 import { CATEGORIES, CONDITIONS, type Category, type Condition } from "@tradecards/shared";
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { useListings, useMe } from "../api/hooks";
 import { BikeArt, BooksArt, CameraArt, GuitarArt, PlantArt } from "../components/Illustrations";
 import { CardGrid, ItemCard } from "../components/ItemCard";
-import { TopBar } from "../components/TopBar";
+import { Select } from "../components/Select";
 import { conditionLabel } from "../lib/format";
 
 const PAGE = 24;
@@ -64,9 +64,13 @@ const STEPS = [
 ];
 
 export function HomePage() {
+  const { hash, key } = useLocation();
+  // Other pages link to a section here, e.g. /#browse.
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash, key]);
   return (
     <div className="home">
-      <TopBar />
       <Landing />
       <section id="how" className="how">
         {STEPS.map((s) => (
@@ -117,14 +121,12 @@ function Browse() {
         }}
       >
         <input type="search" placeholder="Search cards…" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <select value={condition ?? ""} onChange={(e) => update({ condition: e.target.value || undefined })}>
-          <option value="">Any condition</option>
-          {CONDITIONS.map((c) => (
-            <option key={c} value={c}>
-              {conditionLabel[c]}
-            </option>
-          ))}
-        </select>
+        <Select
+          label="Condition"
+          value={condition ?? ""}
+          options={[{ value: "", label: "Any condition" }, ...CONDITIONS.map((c) => ({ value: c, label: conditionLabel[c] }))]}
+          onChange={(v) => update({ condition: v || undefined })}
+        />
         <button className="btn primary">Search</button>
       </form>
 

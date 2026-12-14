@@ -1,19 +1,38 @@
 // A modal pop-up. Closes on Escape or a click outside; focus moves into it on open and back on close.
 import { useEffect, useRef, type ReactNode } from "react";
 
-export function Dialog({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+/** Open dialogs, oldest first. Only the top one reacts to Escape. */
+const stack: object[] = [];
+
+export function Dialog({
+  title,
+  onClose,
+  children,
+  wide,
+  variant,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  wide?: boolean;
+  /** Extra classes. "popup" (routed pop-outs, see App.tsx) also gets a × button. */
+  variant?: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   // Keep the latest onClose without re-running the focus effect on every render.
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
-    ref.current?.querySelector<HTMLElement>("input, button:not([data-skip-focus])")?.focus();
+    const me = {};
+    stack.push(me);
+    (ref.current?.querySelector<HTMLElement>("input, button:not([data-skip-focus])") ?? ref.current)?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close.current();
+      if (e.key === "Escape" && stack[stack.length - 1] === me) close.current();
     };
     document.addEventListener("keydown", onKey);
     return () => {
+      stack.splice(stack.indexOf(me), 1);
       document.removeEventListener("keydown", onKey);
       previous?.focus();
     };
@@ -21,7 +40,14 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
 
   return (
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} className={`dialog pop ${wide ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
+      <div ref={ref} tabIndex={-1} className={`dialog pop ${wide ? "wide" : ""} ${variant ?? ""}`} role="dialog" aria-modal="true" aria-label={title}>
+        {variant && (
+          <div className="dialog-close">
+            <button type="button" onClick={onClose} aria-label="Close" data-skip-focus>
+              ×
+            </button>
+          </div>
+        )}
         {children}
       </div>
     </div>

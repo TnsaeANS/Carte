@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CONTACT_KINDS, type ContactInput, type ContactKind } from "@tradecards/shared";
+import { CONTACT_KINDS, type ContactInput } from "@tradecards/shared";
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../api/client";
 import { keys, useContacts, useMe } from "../api/hooks";
 import { ErrorText } from "../components/ErrorText";
+import { Select } from "../components/Select";
 
 /** Profile + settings on one page (decision from the design doc). */
 export function SettingsPage() {
@@ -86,13 +87,12 @@ export function SettingsPage() {
             addContact.mutate(contact);
           }}
         >
-          <select value={contact.kind} onChange={(e) => setContact({ ...contact, kind: e.target.value as ContactKind })}>
-            {CONTACT_KINDS.map((k) => (
-              <option key={k} value={k}>
-                {k.toLowerCase()}
-              </option>
-            ))}
-          </select>
+          <Select
+            label="Contact type"
+            value={contact.kind}
+            options={CONTACT_KINDS.map((k) => ({ value: k, label: k[0]! + k.slice(1).toLowerCase() }))}
+            onChange={(kind) => setContact({ ...contact, kind })}
+          />
           <input placeholder="Label (e.g. Telegram)" value={contact.label ?? ""} onChange={(e) => setContact({ ...contact, label: e.target.value })} maxLength={40} />
           <input placeholder="Value" value={contact.value} onChange={(e) => setContact({ ...contact, value: e.target.value })} required maxLength={200} />
           <button className="btn">Add</button>

@@ -4,7 +4,10 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router";
 import { api } from "../api/client";
 import { keys, useItem } from "../api/hooks";
+import { ConfirmDialog } from "../components/Dialog";
 import { ErrorText } from "../components/ErrorText";
+import { usePopup } from "../components/popup";
+import { Select } from "../components/Select";
 import { conditionLabel } from "../lib/format";
 
 const empty: ItemInput = {
@@ -26,6 +29,13 @@ export function ItemFormPage() {
   const [imagesText, setImagesText] = useState("");
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const popup = usePopup();
+  const [confirming, setConfirming] = useState(false);
+  /** Back to your inventory or the trade you were building; from anywhere else, show the inventory. */
+  const done = () => {
+    if (popup && (popup.page === "/inventory" || popup.page.startsWith("/trades/"))) popup.close();
+    else navigate("/inventory");
+  };
 
   useEffect(() => {
     if (existing) {
@@ -40,14 +50,14 @@ export function ItemFormPage() {
     onSuccess: async (item) => {
       await qc.invalidateQueries({ queryKey: keys.myItems });
       qc.setQueryData(keys.item(item.id), item);
-      navigate("/inventory");
+      done();
     },
   });
   const remove = useMutation({
     mutationFn: () => api(`/items/${id}`, { method: "DELETE" }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: keys.myItems });
-      navigate("/inventory");
+      done();
     },
   });
 
@@ -59,64 +69,80 @@ export function ItemFormPage() {
   };
 
   return (
-    <form className="panel narrow" onSubmit={submit}>
-      <h1>{editing ? "Edit item" : "Add an item to your inventory"}</h1>
-      <label>
-        Name
-        <input value={form.name} onChange={(e) => set("name", e.target.value)} required maxLength={100} />
-      </label>
-      <label>
-        Description
-        <textarea rows={4} value={form.description} onChange={(e) => set("description", e.target.value)} maxLength={2000} />
-      </label>
-      <div className="row">
+    <>
+      <form className="panel narrow" onSubmit={submit}>
+        <h1>{editing ? "Edit item" : "Add an item to your inventory"}</h1>
         <label>
-          Category
-          <select value={form.category} onChange={(e) => set("category", e.target.value as ItemInput["category"])}>
-            {CATEGORIES.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
+          Name
+          <input value={form.name} onChange={(e) => set("name", e.target.value)} required maxLength={100} />
         </label>
         <label>
-          Condition
-          <select value={form.condition} onChange={(e) => set("condition", e.target.value as ItemInput["condition"])}>
-            {CONDITIONS.map((c) => (
-              <option key={c} value={c}>
-                {conditionLabel[c]}
-              </option>
-            ))}
-          </select>
+          Description
+          <textarea rows={4} value={form.description} onChange={(e) => set("description", e.target.value)} maxLength={2000} />
         </label>
-      </div>
-      <label>
-        Image URLs (one per line, up to {MAX_IMAGES_PER_ITEM})
-        <textarea rows={3} value={imagesText} onChange={(e) => setImagesText(e.target.value)} placeholder="https://…" />
-      </label>
-      <label>
-        Authenticity notes (optional)
-        <input value={form.authenticityNotes ?? ""} onChange={(e) => set("authenticityNotes", e.target.value)} maxLength={1000} />
-      </label>
-      <label className="checkbox">
-        <input type="checkbox" checked={form.visibility === "PUBLIC"} onChange={(e) => set("visibility", e.target.checked ? "PUBLIC" : "PRIVATE")} />
-        Public — show this on my profile and in search
-      </label>
-      <ErrorText error={save.error ?? remove.error} />
-      <div className="row">
-        <button className="btn primary" disabled={save.isPending}>
-          {editing ? "Save changes" : "Add to inventory"}
-        </button>
-        {editing && (
-          <button
-            type="button"
-            className="btn danger"
-            disabled={remove.isPending}
-            onClick={() => confirm("Delete this item? Trade history keeps a record of it.") && remove.mutate()}
-          >
-            Delete
+        <div className="row">
+          <label>
+            Category
+            <Select
+              label="Category"
+              value={form.category}
+              options={CATEGORIES.map((c) => ({ value: c, label: c[0]!.toUpperCase() + c.slice(1) }))}
+              onChange={(v) => set("category", v)}
+            />
+          </label>
+          <label>
+            Condition
+            <Select
+              label="Condition"
+              value={form.condition}
+              options={CONDITIONS.map((c) => ({ value: c, label: conditionLabel[c] }))}
+              onChange={(v) => set("condition", v)}
+            />
+          </label>
+        </div>
+        <label>
+          Image URLs (one per line, up to {MAX_IMAGES_PER_ITEM})
+          <textarea rows={3} value={imagesText} onChange={(e) => setImagesText(e.target.value)} placeholder="https://…" />
+        </label>
+        <label>
+          Authenticity notes (optional)
+          <input value={form.authenticityNotes ?? ""} onChange={(e) => set("authenticityNotes", e.target.value)} maxLength={1000} />
+        </label>
+        <label className="checkbox">
+          <input type="checkbox" checked={form.visibility === "PUBLIC"} onChange={(e) => set("visibility", e.target.checked ? "PUBLIC" : "PRIVATE")} />
+          Public — show this on my profile and in search
+        </label>
+        <ErrorText error={save.error ?? remove.error} />
+        <div className="row">
+          <button className="btn primary" disabled={save.isPending}>
+            {editing ? "Save changes" : "Add to inventory"}
           </button>
-        )}
-      </div>
-    </form>
+          {editing && (
+            <button
+              type="button"
+              className="btn danger"
+              disabled={remove.isPending}
+              onClick={() => setConfirming(true)}
+            >
+              Delete
+            </button>
+          )}
+        </div>
+      </form>
+      {confirming && (
+        <ConfirmDialog
+          title="Delete this item?"
+          body="It leaves your inventory for good. Trade history keeps a record of it."
+          confirmLabel="Yes, delete"
+          cancelLabel="Keep it"
+          tone="danger"
+          onConfirm={() => {
+            setConfirming(false);
+            remove.mutate();
+          }}
+          onCancel={() => setConfirming(false)}
+        />
+      )}
+    </>
   );
 }

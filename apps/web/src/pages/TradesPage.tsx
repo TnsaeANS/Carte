@@ -22,7 +22,7 @@ export function TradesPage() {
       {isLoading && <p className="muted">Loading…</p>}
       {trades?.length === 0 && (
         <p className="muted">
-          No {filter} trades. <Link to="/">Browse cards</Link> to start one.
+          No {filter} trades. <Link to="/#browse">Browse cards</Link> to start one.
         </p>
       )}
       <ul className="list">

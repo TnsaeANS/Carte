@@ -6,6 +6,7 @@ import { api } from "../api/client";
 import { useMyItems, useProfile, useUserItems } from "../api/hooks";
 import { CardGrid, ItemCard } from "../components/ItemCard";
 import { ErrorText } from "../components/ErrorText";
+import { Select } from "../components/Select";
 import { parseMoney } from "../lib/format";
 
 /** Build an offer: what you want from them, what you give, optional money, and how long it stays open. */
@@ -74,23 +75,27 @@ export function NewTradePage() {
         <h2>Money (optional)</h2>
         <p className="muted">Money is agreed here and paid however you two decide. The platform doesn't process payments.</p>
         <div className="row">
-          <select value={moneySide} onChange={(e) => setMoneySide(e.target.value as "PROPOSER" | "RECIPIENT")}>
-            <option value="PROPOSER">I pay</option>
-            <option value="RECIPIENT">They pay</option>
-          </select>
+          <Select
+            label="Who pays"
+            value={moneySide}
+            options={[
+              { value: "PROPOSER", label: "I pay" },
+              { value: "RECIPIENT", label: "They pay" },
+            ]}
+            onChange={setMoneySide}
+          />
           <input inputMode="decimal" placeholder="0.00" value={moneyText} onChange={(e) => setMoneyText(e.target.value)} />
           <input value={currency} maxLength={3} onChange={(e) => setCurrency(e.target.value.toUpperCase())} style={{ width: "5em" }} />
         </div>
         {moneyInvalid && <p className="error">Enter a positive amount.</p>}
 
         <h2>Open for</h2>
-        <select value={hours} onChange={(e) => setHours(Number(e.target.value))}>
-          {[24, 48, 72, 120, MAX_TRADE_HOURS].map((h) => (
-            <option key={h} value={h}>
-              {h / 24} day{h === 24 ? "" : "s"}
-            </option>
-          ))}
-        </select>
+        <Select
+          label="Open for"
+          value={String(hours)}
+          options={[24, 48, 72, 120, MAX_TRADE_HOURS].map((h) => ({ value: String(h), label: `${h / 24} day${h === 24 ? "" : "s"}` }))}
+          onChange={(v) => setHours(Number(v))}
+        />
 
         <h2>Message (optional)</h2>
         <textarea rows={3} value={message} onChange={(e) => setMessage(e.target.value)} maxLength={2000} placeholder="Say hi, explain your offer…" />

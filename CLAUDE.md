@@ -13,7 +13,7 @@ apps/api/src/
 apps/api/test/           integration tests against real Postgres
 apps/web/src/
   api/hooks.ts           all queries + query keys + polling intervals
-  pages/                 one file per route (routes listed in main.tsx)
+  pages/                 one file per route (pages and pop-outs are listed in App.tsx)
   components/ItemCard.tsx  the one card component (+ placeholder photos); reuse it
   components/Dialog.tsx    pop-ups and confirmations
   styles.css             design tokens (colours, fonts) at the top
