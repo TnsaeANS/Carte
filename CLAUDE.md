@@ -14,9 +14,12 @@ apps/api/test/           integration tests against real Postgres
 apps/web/src/
   api/hooks.ts           all queries + query keys + polling intervals
   pages/                 one file per route (routes listed in main.tsx)
-  components/ItemCard.tsx  the one card component; reuse it
+  components/ItemCard.tsx  the one card component (+ placeholder photos); reuse it
+  components/Dialog.tsx    pop-ups and confirmations
+  styles.css             design tokens (colours, fonts) at the top
 packages/shared/src/     enums, Zod request schemas, response types (used by both apps)
 docs/TRADE_RULES.md      trade spec — the source of truth
+docs/DESIGN.md           visual language: palette, fonts, components, why
 ```
 
 ## Rules
@@ -29,7 +32,8 @@ docs/TRADE_RULES.md      trade spec — the source of truth
 6. Enum values live in `packages/shared/src/enums.ts`. Add new ones there, plus the DB CHECK constraint in `schema.ts`.
 7. Add or change a request shape in `packages/shared/src/schemas.ts` and response types in `types.ts`, so both apps stay in sync.
 8. Schema changes: edit `schema.ts`, run `pnpm db:generate`, commit the generated SQL in `apps/api/drizzle/`. Never edit an already-committed migration.
-9. Throw `AppError` (`lib/errors.ts`) for expected failures; the error handler formats them.
+9. UI changes follow `docs/DESIGN.md`: palette tokens from `styles.css`, pixel font only for buttons and names, and every destructive or freezing action goes through a confirm dialog.
+10. Throw `AppError` (`lib/errors.ts`) for expected failures; the error handler formats them.
 
 ## Before you finish
 

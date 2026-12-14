@@ -2,7 +2,7 @@
 import type { ItemInput, ItemUpdate } from "@tradecards/shared";
 import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import type { Db, Tx } from "../../db/client";
-import { itemImages, items, tradeOfferEntries, trades } from "../../db/schema";
+import { itemImages, items, tradeOfferEntries, trades, users } from "../../db/schema";
 import { conflict, forbidden, notFound } from "../../lib/errors";
 import { recordEvent } from "../trades/events";
 import { loadItems, publicItem } from "./queries";
@@ -93,7 +93,10 @@ async function getItemForOwner(db: Db, ownerId: string, itemId: string) {
   return publicItem(item);
 }
 
-/** The owner's whole hand: public and private, excluding deleted. */
+/**
+ * The owner's whole inventory: public and private, excluding deleted.
+ * Each item also says which trade (and partner) holds it, so the UI can show "With Amanda".
+ */
 export async function listMyItems(db: Db, userId: string) {
   const rows = await db
     .select({ id: items.id })
@@ -101,7 +104,29 @@ export async function listMyItems(db: Db, userId: string) {
     .where(and(eq(items.ownerId, userId), isNull(items.deletedAt)))
     .orderBy(desc(items.createdAt));
   const loaded = await loadItems(db, rows.map((r) => r.id));
-  return rows.map((r) => publicItem(loaded.get(r.id)!));
+
+  const tradeIds = [...new Set([...loaded.values()].map((i) => i.row.reservedByTradeId).filter((id): id is string => id !== null))];
+  const partners = new Map<string, { id: string; displayName: string }>();
+  if (tradeIds.length > 0) {
+    const tradeRows = await db
+      .select({ id: trades.id, proposerId: trades.proposerId, recipientId: trades.recipientId })
+      .from(trades)
+      .where(inArray(trades.id, tradeIds));
+    const otherIds = tradeRows.map((t) => (t.proposerId === userId ? t.recipientId : t.proposerId));
+    const names = await db.select({ id: users.id, displayName: users.displayName }).from(users).where(inArray(users.id, otherIds));
+    for (const t of tradeRows) {
+      const otherId = t.proposerId === userId ? t.recipientId : t.proposerId;
+      const other = names.find((u) => u.id === otherId);
+      if (other) partners.set(t.id, other);
+    }
+  }
+
+  return rows.map((r) => {
+    const item = loaded.get(r.id)!;
+    const tradeId = item.row.reservedByTradeId;
+    const partner = tradeId ? partners.get(tradeId) : undefined;
+    return { ...publicItem(item), reservedIn: tradeId && partner ? { tradeId, partner } : null };
+  });
 }
 
 /** What others see on a profile: public, not deleted. Items in a trade are shown with inTrade=true. */

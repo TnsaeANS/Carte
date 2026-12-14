@@ -21,9 +21,9 @@ Request schemas: `packages/shared/src/schemas.ts`. Response types: `packages/sha
 | PATCH | `/me` | `{ displayName?, bio? }` |
 | GET / POST | `/me/contacts` | private contact methods |
 | DELETE | `/me/contacts/:id` | |
-| GET | `/me/items` | your whole hand (public and private) |
+| GET | `/me/items` | your whole inventory (public and private). Each item has `reservedIn: { tradeId, partner } \| null`: which trade holds it and with whom. Only you see this. |
 | GET | `/users/:id` | public profile + reputation stats |
-| GET | `/users/:id/items` | their public hand (`inTrade` flag on locked items) |
+| GET | `/users/:id/items` | their public items (`inTrade` flag on locked items, never who it's with) |
 
 ## Items & browse
 

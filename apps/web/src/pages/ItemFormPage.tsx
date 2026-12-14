@@ -18,7 +18,7 @@ const empty: ItemInput = {
   imageUrls: [],
 };
 
-/** Create (/hand/new) or edit (/hand/:id/edit) an item. Images are URLs for the MVP; uploads come later. */
+/** Create (/inventory/new) or edit (/inventory/:id/edit) an item. Images are URLs for the MVP; uploads come later. */
 export function ItemFormPage() {
   const { id } = useParams();
   const editing = !!id;
@@ -41,14 +41,14 @@ export function ItemFormPage() {
     onSuccess: async (item) => {
       await qc.invalidateQueries({ queryKey: keys.myItems });
       qc.setQueryData(keys.item(item.id), item);
-      navigate("/hand");
+      navigate("/inventory");
     },
   });
   const remove = useMutation({
     mutationFn: () => api(`/items/${id}`, { method: "DELETE" }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: keys.myItems });
-      navigate("/hand");
+      navigate("/inventory");
     },
   });
 
@@ -61,7 +61,7 @@ export function ItemFormPage() {
 
   return (
     <form className="panel narrow" onSubmit={submit}>
-      <h1>{editing ? "Edit item" : "Add an item to your hand"}</h1>
+      <h1>{editing ? "Edit item" : "Add an item to your inventory"}</h1>
       <label>
         Name
         <input value={form.name} onChange={(e) => set("name", e.target.value)} required maxLength={100} />
@@ -111,12 +111,12 @@ export function ItemFormPage() {
       </label>
       <label className="checkbox">
         <input type="checkbox" checked={form.visibility === "PUBLIC"} onChange={(e) => set("visibility", e.target.checked ? "PUBLIC" : "PRIVATE")} />
-        Public — show this in my public hand and in search
+        Public — show this on my profile and in search
       </label>
       <ErrorText error={save.error ?? remove.error} />
       <div className="row">
         <button className="btn primary" disabled={save.isPending}>
-          {editing ? "Save changes" : "Add to hand"}
+          {editing ? "Save changes" : "Add to inventory"}
         </button>
         {editing && (
           <button

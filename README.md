@@ -1,15 +1,17 @@
 # TradeCards
 
-A card-game-themed barter platform. Users keep a **hand** of items, list some publicly as cards, and
+A card-game-themed barter platform. Users keep an **inventory** of items, list some publicly as cards, and
 negotiate trades: items for items, optionally with an agreed money amount that's paid off-platform.
 
 ![Trade page](docs/screenshots/trade-negotiating.png)
 
+Design notes: [docs/DESIGN.md](docs/DESIGN.md).
+
 ## What's in the MVP
 
 - Accounts (email + password, session cookies)
-- Your hand: add/edit/delete items, public or private, up to 5 image URLs, condition, rarity
-- Browse & search public cards by text, category and condition; user profiles with their public hand
+- Your inventory: add/edit/delete items, public or private, up to 5 image URLs (3 placeholder photos until uploads exist), condition, rarity
+- Browse & search public cards by text, category and condition; user profiles with their public items
 - Trades: propose (items and/or money) → **Add** / **Ask for more** → **Accept** (freezes the offer) → **Accept** (completes) — or **Decline** any time
 - Item locking that can't be abused, atomic transfers, automatic expiry (max 7 days)
 - One timeline per trade with system events and chat interleaved
@@ -51,7 +53,7 @@ docker compose up -d
 pnpm db:migrate
 ```
 
-Optional demo data (alice@demo.dev, bob@demo.dev, carol@demo.dev; password `password123`):
+Optional demo data. Log in as `drazil@demo.dev` (also `alexis@`, `amanda@`, `bob@demo.dev`), password `password123`:
 
 ```bash
 pnpm db:seed

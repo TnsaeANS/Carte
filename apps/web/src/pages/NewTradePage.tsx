@@ -56,7 +56,7 @@ export function NewTradePage() {
         {theirItems
           ?.filter((i) => !i.inTrade)
           .map((item) => (
-            <ItemCard key={item.id} item={item} selected={requested.includes(item.id)} onToggle={() => toggle(requested, setRequested, item.id)} />
+            <ItemCard key={item.id} item={item} selected={requested.includes(item.id)} onClick={() => toggle(requested, setRequested, item.id)} />
           ))}
       </CardGrid>
 
@@ -66,7 +66,7 @@ export function NewTradePage() {
         {myItems
           ?.filter((i) => !i.inTrade)
           .map((item) => (
-            <ItemCard key={item.id} item={item} selected={offered.includes(item.id)} onToggle={() => toggle(offered, setOffered, item.id)} />
+            <ItemCard key={item.id} item={item} selected={offered.includes(item.id)} onClick={() => toggle(offered, setOffered, item.id)} />
           ))}
       </CardGrid>
 

@@ -31,7 +31,7 @@ export function HomePage() {
     <>
       <section className="hero">
         <h1>Trade what you have for what you want.</h1>
-        <p>Browse other players' public hands, put together an offer, and negotiate until you both accept.</p>
+        <p>Browse what other people are trading, put together an offer, and negotiate until you both accept.</p>
       </section>
 
       <form

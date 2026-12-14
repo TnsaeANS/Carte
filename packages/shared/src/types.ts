@@ -50,6 +50,11 @@ export interface Item {
   visibility: Visibility;
   /** True while reserved by an active trade. */
   inTrade: boolean;
+  /**
+   * Which trade holds the item, and with whom. Only sent to the item's owner (in `/me/items`);
+   * absent everywhere else so strangers never learn who you're trading with.
+   */
+  reservedIn?: { tradeId: string; partner: UserSummary } | null;
   imageUrls: string[];
   createdAt: string;
 }
