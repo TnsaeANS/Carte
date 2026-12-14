@@ -6,8 +6,8 @@ import { keys, useMyItems } from "../api/hooks";
 import { CardGrid, ItemCard } from "../components/ItemCard";
 import { ErrorText } from "../components/ErrorText";
 
-/** Everything you own. Clearly split into what others see (public) and what only you see (private). */
-export function HandPage() {
+/** Your inventory: everything you own. Clearly split into what others see (public) and what only you see (private). */
+export function InventoryPage() {
   const { data: items, isLoading } = useMyItems();
   const qc = useQueryClient();
   const setVisibility = useMutation({
@@ -25,7 +25,8 @@ export function HandPage() {
       key={item.id}
       item={item}
       to={`/items/${item.id}`}
-      badge={item.inTrade ? "In a trade" : undefined}
+      tag={item.reservedIn ? `With ${item.reservedIn.partner.displayName}` : item.inTrade ? "In a trade" : undefined}
+      tagTone="sky"
       footer={
         <div className="row">
           <button
@@ -35,7 +36,7 @@ export function HandPage() {
           >
             {item.visibility === "PUBLIC" ? "Make private" : "Make public"}
           </button>
-          <Link className="btn small" to={`/hand/${item.id}/edit`}>
+          <Link className="btn small" to={`/inventory/${item.id}/edit`}>
             Edit
           </Link>
         </div>
@@ -46,8 +47,8 @@ export function HandPage() {
   return (
     <>
       <div className="section-head">
-        <h1>My hand</h1>
-        <Link className="btn primary" to="/hand/new">
+        <h1>Inventory</h1>
+        <Link className="btn primary" to="/inventory/new">
           + Add item
         </Link>
       </div>

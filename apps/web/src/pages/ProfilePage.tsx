@@ -4,7 +4,7 @@ import { useMe, useProfile, useUserItems } from "../api/hooks";
 import { CardGrid, ItemCard } from "../components/ItemCard";
 import { ErrorText } from "../components/ErrorText";
 
-/** Someone's public hand. Pick cards here, then propose a trade. */
+/** Someone's public items. Pick cards here, then propose a trade. */
 export function ProfilePage() {
   const { id = "" } = useParams();
   const { data: profile, error } = useProfile(id);
@@ -35,7 +35,7 @@ export function ProfilePage() {
       </section>
 
       <div className="section-head">
-        <h2>{isMe ? "Your public hand" : "Public hand"}</h2>
+        <h2>{isMe ? "Your public items" : "Public items"}</h2>
         {!isMe && me && (
           <button
             className="btn primary"
@@ -49,7 +49,7 @@ export function ProfilePage() {
       {!isMe && me && <p className="muted">Tap cards to select what you want, then propose a trade.</p>}
       {isMe && (
         <p className="muted">
-          This is what others see. Manage everything in <Link to="/hand">My hand</Link>.
+          This is what others see. Manage everything in <Link to="/inventory">Inventory</Link>.
         </p>
       )}
 
@@ -57,9 +57,9 @@ export function ProfilePage() {
         <CardGrid>
           {items.map((item) =>
             !isMe && me && !item.inTrade ? (
-              <ItemCard key={item.id} item={item} selected={selected.includes(item.id)} onToggle={() => toggle(item.id)} />
+              <ItemCard key={item.id} item={item} selected={selected.includes(item.id)} onClick={() => toggle(item.id)} />
             ) : (
-              <ItemCard key={item.id} item={item} to={`/items/${item.id}`} dimmed={item.inTrade} badge={item.inTrade ? "In a trade" : undefined} />
+              <ItemCard key={item.id} item={item} to={`/items/${item.id}`} dimmed={item.inTrade} tag={item.inTrade ? "In a trade" : undefined} tagTone="sky" />
             ),
           )}
         </CardGrid>

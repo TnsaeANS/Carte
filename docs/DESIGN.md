@@ -1,0 +1,95 @@
+# Design
+
+How Carte looks and why. The interactive mockup this came from is the "Trade table" design artifact
+(https://claude.ai/artifact/BPdgsF38kbWJa9TP6m2MQX, private to the project owner). The code is now the source of truth.
+
+![Trade table](screenshots/trade-negotiating.png)
+
+## Idea
+
+A trade is two people sitting at a table. Each side lays cards down, either can ask for more,
+and when one accepts the table freezes. It should feel playful and tactile (pixel font, springy cards)
+but read as a professional tool, not a cartoon. Pictures are optional: the look has to hold up
+with plain colour blocks, which is also how items look until photo uploads exist.
+
+## Palette
+
+Tokens live at the top of `apps/web/src/styles.css`. Use the variables, not raw hex.
+
+| Token | Hex | Used for |
+|---|---|---|
+| `--bg` | `#FFFFFF` | Main body. Kept white on purpose so the page isn't wall-to-wall green. |
+| `--mint` | `#F3FFE1` | Table zones, pop-ups, subtle fills, light text on dark green |
+| `--sprout` | `#D9F7A9` | Sidebar, chat panel, money card, tags, "Negotiating" |
+| `--lime` | `#A9E34B` | Selected nav, "In play", committed/locked glow, "Completed" |
+| `--sky` | `#D6ECFF` | **Item cards**, "Waiting for final accept" |
+| `--fern` | `#4F772D` | Primary buttons (Accept), outlines, your chat bubbles |
+| `--ink` | `#1F2B18` | Text |
+| `--danger` | `#C62828` | Decline and nothing else, so it can never be mistaken for Accept |
+
+Rules:
+- **No brown, no yellow/orange.** Both were tried and dropped.
+- Placeholder photo colours (in `ItemCard.tsx`) are muted blues, greens, teals and slates so they never clash with the light-blue card.
+- Lime means "committed". The frozen table gets a fern ring with a lime glow.
+- Dark mode exists (sidebar toggle) and uses darker versions of the same tokens.
+
+## Type
+
+| Font | Where |
+|---|---|
+| **Pixelify Sans** | Buttons, people's names, item names, headings in pop-ups. Nothing else. |
+| **IBM Plex Sans** | Everything else: body text, chat, descriptions, labels. Its squared-off curves sit well next to a pixel face. |
+| **IBM Plex Mono** | Numbers: money, times, counts ("3 photos", "1–4 of 12"). |
+
+Loaded from Google Fonts in `apps/web/index.html`.
+
+## Shape and motion
+
+- Rounded everything: cards 16px, panels 20–24px, pills fully round. No hard rectangles.
+- Cards have a fern outline and a soft "lip" shadow underneath (`--card-shadow`).
+- Hover makes cards lift and tilt slightly with a spring curve (`--spring`, `cubic-bezier(.34,1.56,.64,1)`); pressing squashes them.
+- Pop-ups spring in (`.pop`). All motion is turned off under `prefers-reduced-motion`.
+- Icons are 8×8 pixel SVGs drawn inline, recoloured with `currentColor`.
+
+## Trade page layout
+
+```
+┌ sidebar ┐┌──────────── table ────────────┐┌─ chat ─┐
+│ Browse  ││ [AL] Alexis   status  2d left ││ floats │
+│ Invent. ││ ┌─ Alexis gives ─────────────┐ ││ right, │
+│ Trades ▾││ │   cards, centred           │ ││ centred│
+│  ├ Alexis│ └────────────────────────────┘ ││ vertic.│
+│  └ Amanda│ ┌─ You give ─────────────────┐ ││ see-   │
+│ Notif.  ││ │   cards, centred           │ ││ through│
+│ Profile ││ └────────────────────────────┘ ││ sprout │
+│ Settings││ [Request more][Decline][Accept]││        │
+│         ││ ◀ [Money][card][card][card] ▶  ││        │
+└─────────┘└───────────────────────────────┘└────────┘
+```
+
+- **Cards centre and grow from the middle**, like centred text in a document (`.zone-cards`: flex-wrap + justify-center).
+- **Inventory row** under the table: arrows at both ends page through all your items. The number per page fits the width.
+  Tap a card to play it, tap again to take it back. Cards in another trade are dimmed with a lock and the partner's name.
+- **Sidebar "Trades"** has a dropdown listing your active trades (partner + status), oldest first so entries don't jump around.
+- **Chat** floats on the right, vertically centred, slightly transparent. Below 1100px wide it drops under the table.
+
+## Confirmations
+
+Every action that ends or freezes a trade asks first (`components/Dialog.tsx`):
+- **Accept** explains the table will freeze (or, on the second accept, that items change hands).
+- **Decline** says it can't be undone, and offers "Ask for more instead" if you haven't asked yet.
+- **Cancel**, **Share my contact** and **Report a problem** confirm too.
+Adding or removing cards doesn't ask: it's instant and reversible.
+
+## Photos
+
+Items can have up to 5 photos (`imageUrls`). Uploads aren't built yet, so an item with no photos shows
+**3 placeholder shots** in shades of one colour derived from its id (`photosOf()` in `ItemCard.tsx`).
+The item pop-up and item page use `PhotoViewer` with thumbnails. Real photos replace the placeholders automatically.
+
+## More screenshots
+
+| | |
+|---|---|
+| ![Frozen](screenshots/trade-locked.png) | ![Switched to Amanda](screenshots/trade-switch-amanda.png) |
+| ![Item photos](screenshots/item-photos.png) | ![Inventory](screenshots/inventory.png) |

@@ -357,3 +357,19 @@ describe("contacts", () => {
     expect((await alice.call("GET", `/trades/${tradeId}`)).body.theirContacts).toBeNull();
   });
 });
+
+describe("inventory", () => {
+  it("tells the owner which trade and partner hold each item, and nobody else", async () => {
+    const { alice, bob, a1, b1, tradeId } = await basicTrade();
+    const a2 = await alice.item({ name: "Free card" });
+    const mine = (await alice.call("GET", "/me/items")).body as Array<{ id: string; reservedIn: unknown }>;
+    expect(mine.find((i) => i.id === a1)!.reservedIn).toEqual({ tradeId, partner: { id: bob.id, displayName: "bob" } });
+    expect(mine.find((i) => i.id === a2)!.reservedIn).toBeNull();
+    // Requested items aren't locked yet, so Bob's card isn't "with" anyone.
+    const bobs = (await bob.call("GET", "/me/items")).body as Array<{ id: string; reservedIn: unknown }>;
+    expect(bobs.find((i) => i.id === b1)!.reservedIn).toBeNull();
+    // Other people's views of the item never include it.
+    const seen = (await bob.call("GET", `/users/${alice.id}/items`)).body as Array<Record<string, unknown>>;
+    expect(seen.find((i) => i.id === a1)).not.toHaveProperty("reservedIn");
+  });
+});
