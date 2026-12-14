@@ -76,6 +76,19 @@ Loaded from Google Fonts in `apps/web/index.html`.
 - **Turns**: after "Done with my turn", your zone and inventory grey out until the other trader finishes theirs (`.zone.waiting`).
   The hint under "You give" always says whose turn it is, so grey is never the only signal.
 
+## Homepage
+
+![Homepage](screenshots/home.png)
+
+The homepage (`/`) has no sidebar. It has its own top bar (`components/TopBar.tsx`):
+a **Menu** dropdown on the left (all the links, plus your active trades), the logo in the middle,
+and **Log in** (or **Add item** and your initials) on the right.
+
+Below it: a big headline (one word outlined in the pixel font, one underlined with a lime swoosh),
+**Find** / **Give** links and a **Sign up** button, and item cards floating and gently bobbing around it.
+The cards hold flat SVG drawings (`components/Illustrations.tsx`) in the palette. There's no mascot, to stay professional.
+On phones the cards line up in a row above the headline. Then "How it works" in three steps, then Browse.
+
 ## Confirmations
 
 Every action that ends or freezes a trade asks first (`components/Dialog.tsx`):

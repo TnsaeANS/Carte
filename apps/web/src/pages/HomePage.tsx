@@ -1,13 +1,93 @@
 import { CATEGORIES, CONDITIONS, type Category, type Condition } from "@tradecards/shared";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
-import { useListings } from "../api/hooks";
+import { Link, useSearchParams } from "react-router";
+import { useListings, useMe } from "../api/hooks";
+import { BikeArt, BooksArt, CameraArt, GuitarArt, PlantArt } from "../components/Illustrations";
 import { CardGrid, ItemCard } from "../components/ItemCard";
+import { TopBar } from "../components/TopBar";
 import { conditionLabel } from "../lib/format";
 
 const PAGE = 24;
 
+/** The landing hero: headline, give/find links, and item cards floating around it. */
+function Landing() {
+  const { data: me } = useMe();
+  return (
+    <section className="landing">
+      <div className="float-card fc-books" style={{ background: "#D6ECFF" }}>
+        <BooksArt />
+      </div>
+      <div className="float-card fc-bike" style={{ background: "#A9E34B" }}>
+        <BikeArt />
+      </div>
+      <div className="float-card fc-camera" style={{ background: "#FFFFFF" }}>
+        <CameraArt />
+      </div>
+      <div className="float-card fc-plant" style={{ background: "#D6ECFF" }}>
+        <PlantArt />
+      </div>
+      <div className="float-card fc-guitar" style={{ background: "#4F772D" }}>
+        <GuitarArt />
+      </div>
+
+      <h1 className="landing-title">
+        Trade the <span className="outlined">things</span>
+        <br />
+        you have for what you <span className="swoosh">want</span>
+      </h1>
+      <p className="landing-sub">Put your cards on the table, negotiate in the chat, and swap when you both accept.</p>
+      <div className="landing-ctas">
+        <a href="#browse" className="landing-tab active">
+          Find
+        </a>
+        <Link to={me ? "/inventory/new" : "/register"} className="landing-tab">
+          Give
+        </Link>
+        <Link to={me ? "/trades" : "/register"} className="btn primary landing-cta">
+          {me ? "My trades" : "Sign up"}
+          <svg viewBox="0 0 8 8" width="14" height="14" fill="currentColor" shapeRendering="crispEdges" aria-hidden="true">
+            <path d="M0 3h4v2H0z M4 1h1v1h1v1h1v2H6v1H5v1H4z" />
+          </svg>
+        </Link>
+      </div>
+      <svg className="landing-ground" viewBox="0 0 1440 140" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 140V96C180 40 420 18 720 34s560 62 720 30v76z" />
+      </svg>
+    </section>
+  );
+}
+
+const STEPS = [
+  { n: "1", title: "Put cards down", text: "Pick items from your inventory, or add money. Ask for theirs." },
+  { n: "2", title: "Negotiate", text: "Chat, ask for more, add or take back cards until it feels fair." },
+  { n: "3", title: "Both accept", text: "The table freezes on the first accept. The second one swaps the items." },
+];
+
 export function HomePage() {
+  return (
+    <div className="home">
+      <TopBar />
+      <Landing />
+      <section id="how" className="how">
+        {STEPS.map((s) => (
+          <div key={s.n} className="how-step">
+            <span className="how-n px">{s.n}</span>
+            <div>
+              <div className="px how-title">{s.title}</div>
+              <p>{s.text}</p>
+            </div>
+          </div>
+        ))}
+      </section>
+      <section id="browse" className="browse">
+        <h2 className="px browse-title">Browse</h2>
+        <Browse />
+      </section>
+    </div>
+  );
+}
+
+function Browse() {
   const [params, setParams] = useSearchParams();
   const q = params.get("q") ?? "";
   const category = (params.get("category") as Category | null) ?? undefined;
@@ -29,11 +109,6 @@ export function HomePage() {
 
   return (
     <>
-      <section className="hero">
-        <h1>Trade what you have for what you want.</h1>
-        <p>Browse what other people are trading, put together an offer, and negotiate until you both accept.</p>
-      </section>
-
       <form
         className="search-row"
         onSubmit={(e) => {
