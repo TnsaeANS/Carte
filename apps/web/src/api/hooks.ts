@@ -49,8 +49,8 @@ export const useProfile = (id: string) => useQuery({ queryKey: keys.profile(id),
 export const useUserItems = (id: string) =>
   useQuery({ queryKey: keys.userItems(id), queryFn: () => api<Item[]>(`/users/${id}/items`) });
 
-export const useTrades = (filter: "active" | "past" | "all") =>
-  useQuery({ queryKey: keys.trades(filter), queryFn: () => api<TradeListItem[]>(`/trades?filter=${filter}`) });
+export const useTrades = (filter: "active" | "past" | "all", enabled = true) =>
+  useQuery({ queryKey: keys.trades(filter), queryFn: () => api<TradeListItem[]>(`/trades?filter=${filter}`), enabled });
 
 export const useTrade = (id: string) =>
   useQuery({ queryKey: keys.trade(id), queryFn: () => api<Trade>(`/trades/${id}`), refetchInterval: POLL.trade });

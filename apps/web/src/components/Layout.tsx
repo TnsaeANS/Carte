@@ -6,7 +6,7 @@ import { api } from "../api/client";
 import { useMe, useTrades, useUnreadCount } from "../api/hooks";
 import { initials, statusLabel } from "../lib/format";
 
-function ThemeToggle() {
+export function ThemeToggle({ className = "nav-link as-button" }: { className?: string }) {
   const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? "light");
   const toggle = () => {
     const next = theme === "dark" ? "light" : "dark";
@@ -15,7 +15,7 @@ function ThemeToggle() {
     setTheme(next);
   };
   return (
-    <button className="nav-link as-button" onClick={toggle}>
+    <button className={className} onClick={toggle}>
       {theme === "dark" ? "Light mode" : "Dark mode"}
     </button>
   );

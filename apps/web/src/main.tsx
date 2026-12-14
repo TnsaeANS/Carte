@@ -26,9 +26,13 @@ const authed = (el: React.ReactNode) => <RequireAuth>{el}</RequireAuth>;
 // Add new pages here.
 const router = createBrowserRouter([
   {
+    // The homepage has its own top bar (menu dropdown) instead of the sidebar.
+    path: "/",
+    element: <HomePage />,
+  },
+  {
     element: <Layout />,
     children: [
-      { path: "/", element: <HomePage /> },
       { path: "/login", element: <LoginPage /> },
       { path: "/register", element: <RegisterPage /> },
       { path: "/items/:id", element: <ItemPage /> },
