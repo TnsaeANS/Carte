@@ -4,6 +4,7 @@ import {
   CATEGORIES,
   CONDITIONS,
   CONTACT_KINDS,
+  CURRENCY,
   MAX_IMAGES_PER_ITEM,
   MAX_MESSAGE_LENGTH,
   MAX_TRADE_HOURS,
@@ -60,7 +61,7 @@ export type ListingsQuery = z.infer<typeof listingsQuerySchema>;
 /** Money is stored in minor units (cents). Never use floats for money. */
 export const moneySchema = z.object({
   amountMinor: z.number().int().positive().max(1_000_000_000_00),
-  currency: z.string().trim().toUpperCase().length(3),
+  currency: z.string().trim().toUpperCase().pipe(z.literal(CURRENCY)),
 });
 export type MoneyInput = z.infer<typeof moneySchema>;
 

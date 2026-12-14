@@ -84,10 +84,22 @@ describe("propose", () => {
     const res = await alice.call("POST", "/trades", {
       recipientId: bob.id,
       requestedItemIds: [b1],
-      money: { side: "PROPOSER", amountMinor: 2500, currency: "usd" },
+      money: { side: "PROPOSER", amountMinor: 2500, currency: "etb" },
     });
     expect(res.status).toBe(201);
-    expect(res.body.entries.find((e: { kind: string }) => e.kind === "MONEY").money).toEqual({ amountMinor: 2500, currency: "USD" });
+    expect(res.body.entries.find((e: { kind: string }) => e.kind === "MONEY").money).toEqual({ amountMinor: 2500, currency: "ETB" });
+  });
+
+  it("refuses any currency but ETB", async () => {
+    const alice = await user();
+    const bob = await user();
+    const b1 = await bob.item();
+    const res = await alice.call("POST", "/trades", {
+      recipientId: bob.id,
+      requestedItemIds: [b1],
+      money: { side: "PROPOSER", amountMinor: 2500, currency: "USD" },
+    });
+    expect(res.status).toBe(400);
   });
 
   it("hides the trade from non-participants", async () => {
@@ -242,9 +254,9 @@ describe("negotiation rules", () => {
 
   it("only one money card per trade", async () => {
     const { alice, bob, tradeId } = await tradeOnAlicesTurn();
-    expect((await alice.call("POST", `/trades/${tradeId}/entries`, { money: { amountMinor: 500, currency: "USD" } })).status).toBe(200);
+    expect((await alice.call("POST", `/trades/${tradeId}/entries`, { money: { amountMinor: 500, currency: "ETB" } })).status).toBe(200);
     await alice.call("POST", `/trades/${tradeId}/end-turn`);
-    const second = await bob.call("POST", `/trades/${tradeId}/entries`, { money: { amountMinor: 100, currency: "USD" } });
+    const second = await bob.call("POST", `/trades/${tradeId}/entries`, { money: { amountMinor: 100, currency: "ETB" } });
     expect(second.status).toBe(409);
     expect(second.body.error).toBe("MONEY_EXISTS");
   });

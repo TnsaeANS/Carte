@@ -2,7 +2,7 @@
 // and a floating chat on the right. Buttons come from `trade.allowedActions` (the server decides);
 // this file never re-implements a trade rule.
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { Item, Trade, TradeAction, TradeEntry, UserSummary } from "@tradecards/shared";
+import { CURRENCY, MONEY_NOTES, type Item, type Trade, type TradeAction, type TradeEntry, type UserSummary } from "@tradecards/shared";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { api } from "../api/client";
@@ -10,6 +10,7 @@ import { keys, useMe, useMyItems, useProfile, useTimeline, useTrade } from "../a
 import { ConfirmDialog, Dialog } from "../components/Dialog";
 import { ErrorText } from "../components/ErrorText";
 import { ItemCard } from "../components/ItemCard";
+import { MoneyNotes } from "../components/MoneyNotes";
 import { PhotoViewer } from "../components/PhotoViewer";
 import { Timeline } from "../components/Timeline";
 import { conditionLabel, formatMoney, initials, parseMoney, statusLabel, timeLeft } from "../lib/format";
@@ -575,35 +576,28 @@ function TextDialog({
 }
 
 function MoneyDialog({ onSubmit, onCancel }: { onSubmit: (m: { amountMinor: number; currency: string }) => void; onCancel: () => void }) {
-  const [amount, setAmount] = useState("10");
-  const [currency, setCurrency] = useState("USD");
+  const [amount, setAmount] = useState(String(MONEY_NOTES[0]));
   const amountMinor = parseMoney(amount);
   return (
     <Dialog title="Add money to your side" onClose={onCancel}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (amountMinor) onSubmit({ amountMinor, currency });
+          if (amountMinor) onSubmit({ amountMinor, currency: CURRENCY });
         }}
       >
         <h2>Add money to your side</h2>
         <p className="muted">You agree on it here and pay it outside Carte. A trade can hold one money card.</p>
-        <div className="money-chips">
-          {["5", "10", "20", "50"].map((v) => (
-            <button key={v} type="button" className={amount === v ? "active" : ""} onClick={() => setAmount(v)}>
-              {v}
-            </button>
-          ))}
-        </div>
+        <MoneyNotes value={amount} onChange={setAmount} />
         <div className="row">
           <input className="mono" inputMode="decimal" aria-label="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          <input aria-label="Currency" value={currency} maxLength={3} onChange={(e) => setCurrency(e.target.value.toUpperCase())} style={{ width: "5.5em", flex: "none" }} />
+          <span className="mono">{CURRENCY}</span>
         </div>
         <div className="dialog-actions">
           <button type="button" className="btn" onClick={onCancel}>
             Cancel
           </button>
-          <button className="btn primary" disabled={!amountMinor || currency.length !== 3}>
+          <button className="btn primary" disabled={!amountMinor}>
             Put it on the table
           </button>
         </div>

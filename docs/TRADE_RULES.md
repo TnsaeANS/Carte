@@ -21,6 +21,7 @@ An item has two independent properties:
 There is no "traded" status. After a trade, the item simply has a new owner and starts `PRIVATE` in their hand.
 
 **Money is never an item.** It's an offer entry with `kind = 'MONEY'`, an amount in minor units (cents) and a currency.
+The currency is always **ETB** (`CURRENCY` in `enums.ts`); anything else is refused. Older trades may still show the currency they were made in.
 The platform doesn't process payments; the two parties settle off-platform. There is at most **one money entry per trade**.
 
 ## 2. States

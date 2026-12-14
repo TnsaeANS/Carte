@@ -75,6 +75,10 @@ export type UnavailableReason = (typeof UNAVAILABLE_REASONS)[number];
 /** Platform cap on how long a trade can stay open (decision: 7 days). */
 export const MAX_TRADE_HOURS = 168;
 export const DEFAULT_TRADE_HOURS = 72;
+/** The only currency money can be offered in (Ethiopian birr). */
+export const CURRENCY = "ETB";
+/** Quick amounts in the money pickers, in whole birr. Any other amount can be typed. */
+export const MONEY_NOTES = [100, 300, 500] as const;
 export const MAX_IMAGES_PER_ITEM = 5;
 export const MAX_MESSAGE_LENGTH = 2000;
 export const MESSAGES_PER_MINUTE = 10;

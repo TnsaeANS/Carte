@@ -1,11 +1,12 @@
 import { useMutation } from "@tanstack/react-query";
-import { DEFAULT_TRADE_HOURS, MAX_TRADE_HOURS, type ProposeTradeInput, type Trade } from "@tradecards/shared";
+import { CURRENCY, DEFAULT_TRADE_HOURS, MAX_TRADE_HOURS, type ProposeTradeInput, type Trade } from "@tradecards/shared";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../api/client";
 import { useMyItems, useProfile, useUserItems } from "../api/hooks";
 import { CardGrid, ItemCard } from "../components/ItemCard";
 import { ErrorText } from "../components/ErrorText";
+import { MoneyNotes } from "../components/MoneyNotes";
 import { Select } from "../components/Select";
 import { parseMoney } from "../lib/format";
 
@@ -21,7 +22,6 @@ export function NewTradePage() {
   const [requested, setRequested] = useState<string[]>(params.getAll("request"));
   const [offered, setOffered] = useState<string[]>([]);
   const [moneyText, setMoneyText] = useState("");
-  const [currency, setCurrency] = useState("USD");
   const [moneySide, setMoneySide] = useState<"PROPOSER" | "RECIPIENT">("PROPOSER");
   const [hours, setHours] = useState(DEFAULT_TRADE_HOURS);
   const [message, setMessage] = useState("");
@@ -41,7 +41,7 @@ export function NewTradePage() {
       recipientId,
       offeredItemIds: offered,
       requestedItemIds: requested,
-      money: amountMinor ? { side: moneySide, amountMinor, currency } : undefined,
+      money: amountMinor ? { side: moneySide, amountMinor, currency: CURRENCY } : undefined,
       expiresInHours: hours,
       message: message.trim() || undefined,
     });
@@ -84,9 +84,11 @@ export function NewTradePage() {
             ]}
             onChange={setMoneySide}
           />
-          <input inputMode="decimal" placeholder="0.00" value={moneyText} onChange={(e) => setMoneyText(e.target.value)} />
-          <input value={currency} maxLength={3} onChange={(e) => setCurrency(e.target.value.toUpperCase())} style={{ width: "5em" }} />
+          <input inputMode="decimal" aria-label="Amount" placeholder="0.00" value={moneyText} onChange={(e) => setMoneyText(e.target.value)} />
+          <span className="mono">{CURRENCY}</span>
         </div>
+        {/* Money is optional here, so tapping the chosen note again clears it. */}
+        <MoneyNotes value={moneyText} onChange={(v) => setMoneyText(v === moneyText ? "" : v)} />
         {moneyInvalid && <p className="error">Enter a positive amount.</p>}
 
         <h2>Open for</h2>
