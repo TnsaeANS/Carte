@@ -10,7 +10,9 @@
     "typecheck": "tsc -p .",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file=../../.env src/db/migrate.ts",
-    "db:seed": "tsx --env-file=../../.env src/db/seed.ts"
+    "db:seed": "tsx --env-file=../../.env src/db/seed.ts",
+    "db:migrate:neon": "tsx --env-file=../../.env.neon src/db/migrate.ts",
+    "db:seed:neon": "tsx --env-file=../../.env.neon src/db/seed.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.0",

@@ -3,12 +3,13 @@ import postgres from "postgres";
 import { afterAll, beforeEach } from "vitest";
 import { buildApp } from "../src/app";
 import { createDb } from "../src/db/client";
+import type { CloudinaryConfig } from "../src/modules/uploads/cloudinary";
 
 const url = process.env.TEST_DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/tradecards_test";
 
-export async function setupTestApp() {
+export async function setupTestApp(opts: { cloudinary?: CloudinaryConfig } = {}) {
   const { db, client } = createDb(url);
-  const app = await buildApp({ db });
+  const app = await buildApp({ db, cloudinary: opts.cloudinary ?? null });
   const raw = postgres(url, { onnotice: () => {} });
 
   beforeEach(async () => {

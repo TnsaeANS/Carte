@@ -80,5 +80,7 @@ export const CURRENCY = "ETB";
 /** Quick amounts in the money pickers, in whole birr. Any other amount can be typed. */
 export const MONEY_NOTES = [100, 300, 500] as const;
 export const MAX_IMAGES_PER_ITEM = 5;
+/** Largest photo a user can upload (Cloudinary's free-plan limit is 10 MB). */
+export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 export const MAX_MESSAGE_LENGTH = 2000;
 export const MESSAGES_PER_MINUTE = 10;

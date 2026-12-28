@@ -1,11 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CATEGORIES, CONDITIONS, MAX_IMAGES_PER_ITEM, type Item, type ItemInput } from "@tradecards/shared";
+import { CATEGORIES, CONDITIONS, type Item, type ItemInput } from "@tradecards/shared";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router";
 import { api } from "../api/client";
 import { keys, useItem } from "../api/hooks";
 import { ConfirmDialog } from "../components/Dialog";
 import { ErrorText } from "../components/ErrorText";
+import { PhotoPicker } from "../components/PhotoPicker";
 import { usePopup } from "../components/popup";
 import { Select } from "../components/Select";
 import { conditionLabel } from "../lib/format";
@@ -20,13 +21,13 @@ const empty: ItemInput = {
   imageUrls: [],
 };
 
-/** Create (/inventory/new) or edit (/inventory/:id/edit) an item. Images are URLs for the MVP; uploads come later. */
+/** Create (/inventory/new) or edit (/inventory/:id/edit) an item. Photos are uploaded to Cloudinary or pasted as links. */
 export function ItemFormPage() {
   const { id } = useParams();
   const editing = !!id;
   const { data: existing } = useItem(id ?? "");
   const [form, setForm] = useState<ItemInput>(empty);
-  const [imagesText, setImagesText] = useState("");
+  const [uploading, setUploading] = useState(false);
   const qc = useQueryClient();
   const navigate = useNavigate();
   const popup = usePopup();
@@ -40,7 +41,6 @@ export function ItemFormPage() {
   useEffect(() => {
     if (existing) {
       setForm({ ...existing });
-      setImagesText(existing.imageUrls.join("\n"));
     }
   }, [existing]);
 
@@ -64,8 +64,7 @@ export function ItemFormPage() {
   const set = <K extends keyof ItemInput>(k: K, v: ItemInput[K]) => setForm((f) => ({ ...f, [k]: v }));
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const imageUrls = imagesText.split("\n").map((s) => s.trim()).filter(Boolean).slice(0, MAX_IMAGES_PER_ITEM);
-    save.mutate({ ...form, imageUrls, authenticityNotes: form.authenticityNotes || null });
+    save.mutate({ ...form, authenticityNotes: form.authenticityNotes || null });
   };
 
   return (
@@ -100,10 +99,11 @@ export function ItemFormPage() {
             />
           </label>
         </div>
-        <label>
-          Image URLs (one per line, up to {MAX_IMAGES_PER_ITEM})
-          <textarea rows={3} value={imagesText} onChange={(e) => setImagesText(e.target.value)} placeholder="https://…" />
-        </label>
+        <PhotoPicker
+          urls={form.imageUrls}
+          onChange={(update) => setForm((f) => ({ ...f, imageUrls: update(f.imageUrls) }))}
+          onBusyChange={setUploading}
+        />
         <label>
           Authenticity notes (optional)
           <input value={form.authenticityNotes ?? ""} onChange={(e) => set("authenticityNotes", e.target.value)} maxLength={1000} />
@@ -114,8 +114,8 @@ export function ItemFormPage() {
         </label>
         <ErrorText error={save.error ?? remove.error} />
         <div className="row">
-          <button className="btn primary" disabled={save.isPending}>
-            {editing ? "Save changes" : "Add to inventory"}
+          <button className="btn primary" disabled={save.isPending || uploading}>
+            {uploading ? "Uploading photos…" : editing ? "Save changes" : "Add to inventory"}
           </button>
           {editing && (
             <button

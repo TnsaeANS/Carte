@@ -3,3 +3,8 @@ dist
 .env
 *.log
 .DS_Store
+
+# Photos uploaded without Cloudinary (local development)
+apps/api/uploads
+# Neon connection string for the live database (never commit)
+.env.neon

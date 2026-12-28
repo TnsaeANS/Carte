@@ -10,7 +10,7 @@ Design notes: [docs/DESIGN.md](docs/DESIGN.md).
 ## What's in the MVP
 
 - Accounts (email + password, session cookies)
-- Your inventory: add/edit/delete items, public or private, up to 5 image URLs (3 placeholder photos until uploads exist), condition
+- Your inventory: add/edit/delete items, public or private, up to 5 photos (uploaded to Cloudinary or pasted as links; colour placeholders when there are none), condition
 - Browse & search public cards by text, category and condition; user profiles with their public items
 - Trades: propose (items and/or money) → **Add** / **Ask for more** → **Done** (passes the turn) → **Accept** (freezes the offer) → **Accept** (completes) — or **Decline** any time
 - Item locking that can't be abused, atomic transfers, automatic expiry (max 7 days)
@@ -81,16 +81,16 @@ pnpm typecheck
 
 ## Deploy
 
-One Docker image (the API serves the built web app) plus a managed Postgres, on Railway, Fly, Render or similar.
-Set `DATABASE_URL` and `NODE_ENV=production`. Migrations run automatically on start.
+Free setup: **Render** (one Docker web service, the API serves the built web app) + **Neon** (Postgres) + **Cloudinary** (photos).
+Every push runs CI (typecheck, tests, build, and a smoke test of the Docker image); Render deploys `main` once CI passes.
+Migrations run automatically on start.
 
-```bash
-docker build -t tradecards .
-```
+Step by step, including the free-tier limits: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Docs
 
 - [`docs/TRADE_RULES.md`](docs/TRADE_RULES.md): the trade engine spec. **Read this before touching trades.**
 - [`docs/API.md`](docs/API.md): every endpoint and the events it writes
+- [`docs/DEPLOY.md`](docs/DEPLOY.md): hosting, environment variables, the CI/deploy pipeline
 - [`docs/ROADMAP.md`](docs/ROADMAP.md): what's next and where it plugs in
 - [`CLAUDE.md`](CLAUDE.md): guide for AI agents working on this repo

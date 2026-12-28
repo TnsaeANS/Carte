@@ -1,10 +1,16 @@
+# The production pipeline. Render deploys main only once every job here passes (render.yaml: autoDeployTrigger: checksPass).
 name: CI
 on:
   push:
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
+    name: Typecheck, test, build
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -28,3 +34,45 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  docker:
+    name: Docker image smoke test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: carte
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the production image
+        run: docker build -t carte .
+      - name: Start it the way Render does (migrations run on boot)
+        run: >-
+          docker run -d --name carte --network host
+          -e NODE_ENV=production -e PORT=10000
+          -e DATABASE_URL="postgres://postgres:postgres@localhost:5432/carte?sslmode=disable&channel_binding=disable"
+          carte
+      - name: Wait for /api/health
+        run: |
+          for i in $(seq 1 45); do
+            if curl -fsS http://localhost:10000/api/health; then exit 0; fi
+            sleep 2
+          done
+          docker logs carte
+          exit 1
+      - name: Check it serves the web app, its routes and the demo photos
+        run: |
+          curl -fsS http://localhost:10000/ | grep -q '<div id="root">'
+          curl -fsS http://localhost:10000/inventory | grep -q '<div id="root">'
+          curl -fsS -o /dev/null http://localhost:10000/seed/denim-jacket.jpg
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:10000/api/nope)" = 404
+          curl -fsS http://localhost:10000/api/uploads/status
+      - name: Seed demo data against the running database
+        run: docker exec -e DATABASE_URL="postgres://postgres:postgres@localhost:5432/carte" carte sh -c "cd apps/api && node_modules/.bin/tsx src/db/seed.ts"
+      - if: always()
+        run: docker logs carte | tail -50

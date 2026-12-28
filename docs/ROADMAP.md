@@ -6,7 +6,6 @@ What's deliberately **not** in the MVP, and where each piece plugs in. The schem
 
 | Feature | Where it goes |
 |---|---|
-| **Image upload** (instead of URLs) | New `uploads` module: presigned upload to S3/R2 → store the URL in `item_images`. The UI's image field changes; nothing else does. |
 | **Reports & moderation** | `reports` table + an admin role on `users`. `PROBLEM_REPORTED` events already capture post-trade problems. |
 | **Email notifications** | A worker reads new `notifications` rows and sends a digest. Rows already exist for every event. |
 | **Ratings** (stars and a comment) | Add to the confirm-receipt step: a `trade_ratings` table keyed by (trade, rater). Reputation query in `users/routes.ts`. |

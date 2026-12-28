@@ -11,6 +11,9 @@ import { itemRoutes } from "./modules/items/routes";
 import { listingRoutes } from "./modules/listings/routes";
 import { notificationRoutes } from "./modules/notifications/routes";
 import { tradeRoutes } from "./modules/trades/routes";
+import type { CloudinaryConfig } from "./modules/uploads/cloudinary";
+import { defaultUploadDir } from "./modules/uploads/local";
+import { uploadRoutes } from "./modules/uploads/routes";
 import { userRoutes } from "./modules/users/routes";
 
 declare module "fastify" {
@@ -19,7 +22,7 @@ declare module "fastify" {
   }
 }
 
-export async function buildApp(opts: { db: Db; logger?: boolean; serveWeb?: boolean }) {
+export async function buildApp(opts: { db: Db; logger?: boolean; serveWeb?: boolean; cloudinary?: CloudinaryConfig | null; uploadDir?: string }) {
   const app = Fastify({ logger: opts.logger ?? false });
   app.decorate("db", opts.db);
   await app.register(cookie);
@@ -47,6 +50,7 @@ export async function buildApp(opts: { db: Db; logger?: boolean; serveWeb?: bool
       await api.register(listingRoutes);
       await api.register(tradeRoutes);
       await api.register(notificationRoutes);
+      await api.register(uploadRoutes({ cloudinary: opts.cloudinary ?? null, localDir: opts.uploadDir ?? defaultUploadDir }));
     },
     { prefix: "/api" },
   );

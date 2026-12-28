@@ -2,12 +2,15 @@ import { CATEGORIES, CONDITIONS, type Category, type Condition } from "@tradecar
 import { useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { useListings, useMe } from "../api/hooks";
+import { CardViewSwitch, useCardView } from "../components/CardView";
 import { BikeArt, BooksArt, CameraArt, GuitarArt, PlantArt } from "../components/Illustrations";
 import { CardGrid, ItemCard } from "../components/ItemCard";
 import { Select } from "../components/Select";
 import { conditionLabel } from "../lib/format";
 
 const PAGE = 24;
+/** Phones show this many categories; the rest sit behind "More…". */
+const SHORT_CATEGORIES = 3;
 
 /** The landing hero: headline, give/find links, and item cards floating around it. */
 function Landing() {
@@ -84,7 +87,6 @@ export function HomePage() {
         ))}
       </section>
       <section id="browse" className="browse">
-        <h2 className="px browse-title">Browse</h2>
         <Browse />
       </section>
     </div>
@@ -98,6 +100,15 @@ function Browse() {
   const condition = (params.get("condition") as Condition | null) ?? undefined;
   const offset = Number(params.get("offset") ?? 0);
   const [search, setSearch] = useState(q);
+  const [allCategories, setAllCategories] = useState(false);
+  const [view, setView] = useCardView();
+  // The selected category always stays visible, taking the last short slot if it isn't one of the first few.
+  const short: Category[] = CATEGORIES.slice(0, SHORT_CATEGORIES);
+  if (category && !short.includes(category)) short[SHORT_CATEGORIES - 1] = category;
+  const pickCategory = (c: Category | undefined) => {
+    update({ category: c });
+    setAllCategories(false);
+  };
   useEffect(() => {
     setSearch(q);
   }, [q]);
@@ -113,6 +124,10 @@ function Browse() {
 
   return (
     <>
+      <div className="browse-head">
+        <h2 className="px browse-title">Browse</h2>
+        <CardViewSwitch view={view} onChange={setView} />
+      </div>
       <form
         className="search-row"
         onSubmit={(e) => {
@@ -130,22 +145,29 @@ function Browse() {
         <button className="btn primary">Search</button>
       </form>
 
-      <div className="chips">
-        <button className={`chip ${!category ? "active" : ""}`} onClick={() => update({ category: undefined })}>
+      <div className={`chips category-chips ${allCategories ? "expanded" : ""}`}>
+        <button className={`chip ${!category ? "active" : ""}`} onClick={() => pickCategory(undefined)}>
           All
         </button>
         {CATEGORIES.map((c) => (
-          <button key={c} className={`chip ${category === c ? "active" : ""}`} onClick={() => update({ category: c })}>
+          <button
+            key={c}
+            className={`chip ${category === c ? "active" : ""} ${short.includes(c) ? "" : "extra"}`}
+            onClick={() => pickCategory(c)}
+          >
             {c}
           </button>
         ))}
+        <button className="chip more" aria-expanded={allCategories} onClick={() => setAllCategories(!allCategories)}>
+          {allCategories ? "Less" : "More…"}
+        </button>
       </div>
 
       {isLoading ? (
         <p className="muted">Loading…</p>
       ) : data && data.items.length > 0 ? (
         <>
-          <CardGrid>
+          <CardGrid view={view}>
             {data.items.map((item) => (
               <ItemCard key={item.id} item={item} to={`/items/${item.id}`} footer={<span className="muted">{item.owner.displayName}</span>} />
             ))}

@@ -3,6 +3,7 @@ import type { Item } from "@tradecards/shared";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { conditionLabel } from "../lib/format";
+import type { CardView } from "./CardView";
 
 /** Muted, non-brown, non-yellow tints so placeholders never clash with the light-blue card. */
 const TINTS = ["#6E8296", "#7FA3A0", "#5E7FA8", "#8AA35E", "#66704F", "#6B6A8F", "#3F6E8C", "#7E9C8A", "#7D6AA0", "#4F8A8B", "#5C6B7A", "#4C4652"];
@@ -80,7 +81,9 @@ export function ItemCard({ item, to, onClick, label, disabled, selected, tag, ta
       <div className="card-frame">
         <PhotoView photo={photos[0]!} alt={item.name} />
         {tag && <span className={`card-tag ${tagTone === "lime" ? "" : tagTone}`}>{tag}</span>}
-        <span className="card-photos">{photos.length} photos</span>
+        <span className="card-photos">
+          {photos.length} {photos.length === 1 ? "photo" : "photos"}
+        </span>
       </div>
       <div className="card-body">
         <div className="card-title" title={item.name}>
@@ -124,6 +127,7 @@ export function ItemCard({ item, to, onClick, label, disabled, selected, tag, ta
   );
 }
 
-export function CardGrid({ children }: { children: ReactNode }) {
-  return <div className="card-grid">{children}</div>;
+/** `view` changes the layout on phones only (see CardView.tsx). */
+export function CardGrid({ children, view }: { children: ReactNode; view?: CardView }) {
+  return <div className={`card-grid ${view ? `view-${view}` : ""}`}>{children}</div>;
 }

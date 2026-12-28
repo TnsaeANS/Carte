@@ -88,6 +88,7 @@ h2 { font-size: 1.1rem; margin: 1.5rem 0 0.75rem; font-weight: 600; }
   .bounce, .press { transition: none; }
   .bounce:hover:not(:disabled), .press:hover:not(:disabled) { transform: none; }
   .pop { animation: none; }
+  .photo-track, .photo-nav { transition: none; }
 }
 
 /* ---------- Layout: the top bar is further down, with the homepage ---------- */
@@ -120,6 +121,21 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--l
 label { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.9rem; font-weight: 500; flex: 1; }
 label.checkbox { flex-direction: row; align-items: center; font-weight: 400; }
 label.checkbox input { width: auto; }
+
+/* Item form photos (PhotoPicker.tsx): tiles in the card's 4:3 shape, the cover ringed in lime. */
+.photo-picker { border: 0; padding: 0; margin: 0 0 0.9rem; min-width: 0; }
+.photo-picker legend { font-weight: 500; margin-bottom: 0.4rem; padding: 0; }
+.photo-picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 14px; margin-bottom: 0.6rem; }
+.photo-picker-tile { position: relative; aspect-ratio: 4 / 3; border-radius: 12px; background: var(--mint); box-shadow: 0 0 0 2px var(--fern); display: grid; place-items: center; font-size: 0.8rem; color: var(--muted); margin: 0; }
+.photo-picker-tile img { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; display: block; }
+.photo-picker-tile.cover { box-shadow: 0 0 0 2px var(--fern), 0 0 0 5px var(--lime); }
+.photo-picker-tile.pending { border: 2px dashed var(--line); box-shadow: none; }
+.photo-picker-tile.add { cursor: pointer; flex-direction: column; gap: 4px; color: var(--fern); font-family: var(--font-pixel); font-weight: 400; border: 2px dashed var(--fern); box-shadow: none; align-content: center; }
+.photo-picker-tile.add:hover, .photo-picker-tile.add:focus-within { background: var(--sprout); }
+.photo-picker-tile.add input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.photo-picker-cover { position: absolute; left: 5px; bottom: 5px; border: 0; border-radius: 999px; padding: 1px 8px; font-size: 0.7rem; cursor: pointer; background: rgb(31 43 24 / 0.65); color: #f3ffe1; }
+.photo-picker-link { display: flex; gap: 8px; align-items: center; }
+.photo-picker-link input { flex: 1; }
 
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
@@ -196,8 +212,28 @@ label.checkbox input { width: auto; }
 .money-card .card-meta { text-transform: none; }
 
 /* ---------- Photo viewer (real photos, or placeholders until uploads exist) ---------- */
-.photo-viewer .photo-main { width: 100%; aspect-ratio: 4 / 3; border-radius: 16px; display: grid; place-items: center; overflow: hidden; background: var(--mint); color: rgb(243 255 225 / 0.85); }
-.photo-viewer .photo-main img { width: 100%; height: 100%; object-fit: cover; }
+/* PhotoViewer: a sliding strip of whole (uncropped) photos with arrows, dots and swipe. */
+.photo-viewer .photo-main { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden; background: var(--ink); color: rgb(243 255 225 / 0.85); touch-action: pan-y; }
+.photo-viewer .photo-main:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--lime); }
+.photo-track { display: flex; height: 100%; transition: transform 0.35s var(--spring); }
+.photo-track.dragging { transition: none; }
+.photo-slide { position: relative; flex: 0 0 100%; height: 100%; display: grid; place-items: center; overflow: hidden; }
+.photo-slide .card-art { height: 100%; aspect-ratio: auto; border-radius: 0; }
+.photo-slide .photo-full { position: relative; width: 100%; height: 100%; object-fit: contain; display: block; user-select: none; -webkit-user-drag: none; }
+.photo-slide .photo-backdrop { position: absolute; inset: -24px; width: calc(100% + 48px); height: calc(100% + 48px); object-fit: cover; filter: blur(20px) brightness(0.75) saturate(1.1); pointer-events: none; }
+.photo-nav {
+  position: absolute; top: 50%; translate: 0 -50%; width: 40px; height: 40px; border-radius: 999px; border: 0; cursor: pointer;
+  display: grid; place-items: center; background: rgb(243 255 225 / 0.92); color: var(--fern);
+  box-shadow: 0 0 0 2px var(--fern), 0 3px 0 0 var(--fern); transition: transform 0.2s var(--spring);
+}
+.photo-nav:hover { transform: scale(1.08); }
+.photo-nav:active { transform: scale(0.94); }
+.photo-nav:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--fern), 0 0 0 5px var(--lime); }
+.photo-nav.prev { left: 10px; }
+.photo-nav.next { right: 10px; }
+.photo-dots { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; justify-content: center; gap: 6px; pointer-events: none; }
+.photo-dots span { width: 8px; height: 8px; border-radius: 999px; background: rgb(243 255 225 / 0.55); box-shadow: 0 0 0 1px rgb(31 43 24 / 0.4); }
+.photo-dots span.on { background: var(--lime); width: 18px; }
 .photo-viewer .photo-count { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); margin-top: 6px; }
 .thumbs { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
 .thumbs button { width: 56px; height: 56px; padding: 0; border: 0; border-radius: 12px; cursor: pointer; overflow: hidden; box-shadow: 0 0 0 2px var(--fern); }
@@ -431,7 +467,13 @@ a.list-row:hover { box-shadow: 0 0 0 2px var(--lime); background: var(--mint); }
 .how-title { font-size: 1.05rem; margin-bottom: 4px; }
 .how-step p { margin: 0; font-size: 0.9rem; color: var(--muted); }
 .browse { max-width: 1240px; margin: 0 auto; padding: 36px 24px 64px; scroll-margin-top: 16px; }
-.browse-title { font-size: 1.6rem; font-weight: 500; margin: 0 0 14px; }
+.browse-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.browse-title { font-size: 1.6rem; font-weight: 500; margin: 0; }
+/* Phones only: the card layout switch and the "More…" categories chip. */
+.view-switch, .chip.more { display: none; }
+.view-switch { gap: 4px; padding: 4px; border-radius: 999px; background: var(--mint); box-shadow: 0 0 0 2px var(--sprout); }
+.view-switch button { display: grid; place-items: center; width: 44px; height: 40px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted); cursor: pointer; }
+.view-switch button[aria-pressed="true"] { background: var(--lime); color: #1f2b18; box-shadow: 0 0 0 2px var(--fern); }
 @media (max-width: 640px) {
   .topbar { grid-template-columns: 1fr auto; gap: 10px; }
   .topbar-brand { grid-column: 1; font-size: 1.7rem; gap: 8px; }
@@ -445,6 +487,56 @@ a.list-row:hover { box-shadow: 0 0 0 2px var(--lime); background: var(--mint); }
   .search-row { flex-wrap: wrap; }
   .search-row input { flex: 1 1 100%; }
   .search-row .select { flex: 1; }
+
+  .browse { padding-inline: 16px; }
+  .view-switch { display: flex; }
+  .category-chips .chip { min-height: 38px; padding: 0 0.7rem; font-size: 0.9rem; }
+  .chip.more { display: block; text-transform: none; color: var(--muted); }
+  .category-chips:not(.expanded) .extra { display: none; }
+
+  .card-grid.view-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 14px; }
+  .card-grid.view-single { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .view-single .card { padding: 10px; }
+  .view-single .card-title { font-size: 1.25rem; }
+  .view-single .card-meta, .view-single .card-footer { font-size: 0.9rem; }
+  .card-grid.view-list { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .view-list .card { flex-direction: row; align-items: center; gap: 8px; }
+  .view-list .card-click { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .view-list .card-frame { flex: 0 0 76px; }
+  .view-list .card-art { aspect-ratio: 1; }
+  .view-list .card-photos { display: none; }
+  .view-list .card-body { flex: 1; min-width: 0; padding: 0; }
+  .view-list .card-title { font-size: 1.05rem; }
+  .view-list .card-footer { flex: 0 1 auto; max-width: 35%; padding: 0 8px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+
+/* Keep All, three categories and More… on one line on narrow phones. */
+@media (max-width: 380px) {
+  .category-chips { gap: 0.35rem; }
+  .category-chips .chip { padding: 0 0.5rem; font-size: 0.85rem; }
+}
+
+/* ---------- Footer (every page). It sits at the bottom of the window even when the page is short. ---------- */
+#root { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+#root > .page { width: 100%; }
+.site-footer { position: relative; margin-top: auto; padding: 72px 24px 24px; background: var(--sprout); color: var(--ink); }
+.footer-edge { position: absolute; left: 0; top: -1px; width: 100%; height: 32px; fill: var(--bg); pointer-events: none; }
+.footer-inner { display: grid; grid-template-columns: 1fr auto auto; gap: 32px 72px; max-width: 1192px; margin: 0 auto; }
+.site-footer a { color: var(--ink); text-decoration: none; }
+.site-footer a:hover { text-decoration: underline; }
+.site-footer .footer-brand { display: inline-flex; align-items: center; gap: 10px; font-family: var(--font-pixel); font-size: 1.6rem; font-weight: 600; line-height: 1; text-decoration: none; }
+.footer-brand svg { color: var(--fern); }
+[data-theme="dark"] .footer-brand svg { color: var(--lime); }
+.footer-about p { margin: 10px 0 0; max-width: 300px; color: var(--muted); }
+.footer-col { display: flex; flex-direction: column; align-items: flex-start; }
+.footer-col a { display: inline-flex; align-items: center; min-height: 36px; }
+.footer-heading { font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+.footer-base { max-width: 1192px; margin: 28px auto 0; padding-top: 16px; border-top: 2px dashed var(--line); font-size: 0.85rem; color: var(--muted); }
+@media (max-width: 640px) {
+  .site-footer { padding: 60px 16px 20px; }
+  .footer-inner { grid-template-columns: 1fr 1fr; gap: 24px 16px; }
+  .footer-about { grid-column: 1 / -1; }
+  .footer-col a { min-height: 44px; }
 }
 
 /* ---------- Routed pop-outs (App.tsx): a page's content, centred in a dialog ---------- */

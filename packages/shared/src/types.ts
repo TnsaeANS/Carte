@@ -158,3 +158,20 @@ export interface ApiErrorBody {
   message: string;
   failures?: ItemFailure[];
 }
+
+/**
+ * Where photo uploads go (GET /api/uploads/status): straight to Cloudinary (signed with POST /api/uploads/sign),
+ * or to this server (POST /api/uploads/file) when Cloudinary isn't configured.
+ */
+export interface UploadStatus {
+  mode: "cloudinary" | "local";
+}
+
+/**
+ * Everything the browser needs to upload one photo straight to Cloudinary (POST /api/uploads/sign).
+ * Send `file` plus every field in `fields` as multipart form data to `uploadUrl`; the response's `secure_url` is the image URL.
+ */
+export interface UploadTicket {
+  uploadUrl: string;
+  fields: Record<string, string>;
+}

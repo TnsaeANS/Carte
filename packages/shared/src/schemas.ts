@@ -36,6 +36,19 @@ export const contactSchema = z.object({
 });
 export type ContactInput = z.infer<typeof contactSchema>;
 
+/**
+ * An item photo: an http(s) URL (Cloudinary uploads, pasted links), a photo the server stored itself
+ * (`/api/files/<id>.<ext>`, when Cloudinary isn't configured), or a demo photo bundled with the web app
+ * (`/seed/<name>.jpg`, see apps/web/public/seed).
+ */
+export const imageUrlSchema = z
+  .string()
+  .trim()
+  .max(2000)
+  .refine((s) => /^\/seed\/[a-z0-9-]+\.jpg$/.test(s) || /^\/api\/files\/[a-f0-9]{32}\.(jpg|png|webp)$/.test(s) || (z.string().url().safeParse(s).success && /^https?:\/\//i.test(s)), {
+    message: "Must be an http(s) link to an image",
+  });
+
 export const itemInputSchema = z.object({
   name: z.string().trim().min(1).max(100),
   description: z.string().trim().max(2000).default(""),
@@ -43,7 +56,7 @@ export const itemInputSchema = z.object({
   condition: z.enum(CONDITIONS),
   authenticityNotes: z.string().trim().max(1000).nullable().optional(),
   visibility: z.enum(VISIBILITIES).default("PRIVATE"),
-  imageUrls: z.array(z.string().url().max(2000)).max(MAX_IMAGES_PER_ITEM).default([]),
+  imageUrls: z.array(imageUrlSchema).max(MAX_IMAGES_PER_ITEM).default([]),
 });
 export type ItemInput = z.infer<typeof itemInputSchema>;
 export const itemUpdateSchema = itemInputSchema.partial();

@@ -10,7 +10,7 @@ How Carte looks and why. The interactive mockup this came from is the "Trade tab
 A trade is two people sitting at a table. Each side lays cards down, either can ask for more,
 and when one accepts the table freezes. It should feel playful and tactile (pixel font, springy cards)
 but read as a professional tool, not a cartoon. Pictures are optional: the look has to hold up
-with plain colour blocks, which is also how items look until photo uploads exist.
+with plain colour blocks, which is also how items look when nobody has added photos.
 
 ## Palette
 
@@ -100,6 +100,17 @@ Under the top bar: a big headline (one word outlined in the pixel font, one unde
 The cards hold flat SVG drawings (`components/Illustrations.tsx`) in the palette. There's no mascot, to stay professional.
 On phones the cards line up in a row above the headline. Then "How it works" in three steps, then Browse.
 
+Browse on phones (640px and below):
+- **Categories** show All plus the first three, then **More…** opens the rest. A selected category always stays visible, and picking one closes the list again.
+- **Card layout** switch next to the heading: one card, list, or grid (the default). The choice is remembered on the device (`components/CardView.tsx`).
+
+Wider screens show every category and always use the grid.
+
+## Footer
+
+Every page ends with `components/Footer.tsx`: sprout with the top bar's rolling edge flipped, the logo, and links to pages that exist.
+The second column is Account when logged out and Your table when logged in. On short pages it stays at the bottom of the window.
+
 ## Confirmations
 
 Every action that ends or freezes a trade asks first (`components/Dialog.tsx`):
@@ -110,9 +121,11 @@ Adding or removing cards doesn't ask: it's instant and reversible. Ending your t
 
 ## Photos
 
-Items can have up to 5 photos (`imageUrls`). Uploads aren't built yet, so an item with no photos shows
+Items can have up to 5 photos (`imageUrls`), uploaded from the item form (`PhotoPicker.tsx`, tiles in the card's 4:3 shape,
+the cover ringed in lime) or pasted as links. An item with no photos shows
 **3 placeholder shots** in shades of one colour derived from its id (`photosOf()` in `ItemCard.tsx`).
 The item pop-up and item page use `PhotoViewer` with thumbnails. Real photos replace the placeholders automatically.
+The demo data uses public-domain photos bundled in `apps/web/public/seed/` (sources in `CREDITS.md` there).
 
 ## More screenshots
 

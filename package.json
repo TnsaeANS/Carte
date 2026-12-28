@@ -10,6 +10,8 @@
     "typecheck": "pnpm -r typecheck",
     "db:generate": "pnpm --filter @tradecards/api db:generate",
     "db:migrate": "pnpm --filter @tradecards/api db:migrate",
-    "db:seed": "pnpm --filter @tradecards/api db:seed"
+    "db:seed": "pnpm --filter @tradecards/api db:seed",
+    "db:migrate:neon": "pnpm --filter @tradecards/api db:migrate:neon",
+    "db:seed:neon": "pnpm --filter @tradecards/api db:seed:neon"
   }
 }

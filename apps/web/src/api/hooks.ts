@@ -1,5 +1,5 @@
 // Query hooks. Query keys live here so cache invalidation stays consistent.
-import type { Contact, Item, ListingsQuery, Me, Notification, Profile, TimelineItem, Trade, TradeListItem } from "@tradecards/shared";
+import type { Contact, Item, ListingsQuery, Me, Notification, Profile, TimelineItem, Trade, TradeListItem, UploadStatus } from "@tradecards/shared";
 import { useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
 
@@ -16,6 +16,7 @@ export const keys = {
   timeline: (id: string) => ["trade", id, "timeline"] as const,
   notifications: ["notifications"] as const,
   unread: ["notifications", "unread"] as const,
+  uploadStatus: ["uploads", "status"] as const,
 };
 
 /** Polling intervals (MVP real-time). Swap for SSE/WebSockets later without touching pages. */
@@ -43,6 +44,10 @@ export function useListings(q: Partial<ListingsQuery>) {
     queryFn: () => api<{ items: Item[]; hasMore: boolean }>(`/listings?${params}`),
   });
 }
+
+/** Where photo uploads go: Cloudinary, or this server when Cloudinary isn't configured. */
+export const useUploadStatus = () =>
+  useQuery({ queryKey: keys.uploadStatus, queryFn: () => api<UploadStatus>("/uploads/status"), staleTime: Infinity });
 
 export const useItem = (id: string) => useQuery({ queryKey: keys.item(id), queryFn: () => api<Item>(`/items/${id}`) });
 export const useProfile = (id: string) => useQuery({ queryKey: keys.profile(id), queryFn: () => api<Profile>(`/users/${id}`) });

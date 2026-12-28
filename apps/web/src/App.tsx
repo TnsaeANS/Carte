@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { matchPath, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType, type Location } from "react-router";
 import { Dialog } from "./components/Dialog";
+import { Footer } from "./components/Footer";
 import { PopupContext } from "./components/popup";
 import { RequireAuth } from "./components/RequireAuth";
 import { TopBar } from "./components/TopBar";
@@ -79,6 +80,7 @@ export function App() {
     <>
       <TopBar curved={page.pathname !== "/"} />
       <Pages location={page} />
+      <Footer />
       {popup && (
         <PopupContext.Provider value={{ close, page: page.pathname }}>
           <Dialog key={location.pathname} title={popup.title} onClose={close} variant={popup.wide ? "popup wide" : "popup"}>
