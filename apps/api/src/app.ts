@@ -4,6 +4,7 @@ import Fastify from "fastify";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Db } from "./db/client";
+import { expiryCronRoutes } from "./jobs/expire-trades";
 import { registerAuthHook } from "./lib/auth-hook";
 import { AppError } from "./lib/errors";
 import { authRoutes } from "./modules/auth/routes";
@@ -22,7 +23,15 @@ declare module "fastify" {
   }
 }
 
-export async function buildApp(opts: { db: Db; logger?: boolean; serveWeb?: boolean; cloudinary?: CloudinaryConfig | null; uploadDir?: string }) {
+export async function buildApp(opts: {
+  db: Db;
+  logger?: boolean;
+  serveWeb?: boolean;
+  cloudinary?: CloudinaryConfig | null;
+  uploadDir?: string;
+  /** Enables GET /api/cron/expire-trades (Vercel Cron). */
+  cronSecret?: string | null;
+}) {
   const app = Fastify({ logger: opts.logger ?? false });
   app.decorate("db", opts.db);
   await app.register(cookie);
@@ -51,6 +60,7 @@ export async function buildApp(opts: { db: Db; logger?: boolean; serveWeb?: bool
       await api.register(tradeRoutes);
       await api.register(notificationRoutes);
       await api.register(uploadRoutes({ cloudinary: opts.cloudinary ?? null, localDir: opts.uploadDir ?? defaultUploadDir }));
+      await api.register(expiryCronRoutes(opts.cronSecret ?? null));
     },
     { prefix: "/api" },
   );

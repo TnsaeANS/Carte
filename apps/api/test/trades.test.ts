@@ -1,8 +1,8 @@
 // Tests for the trade rules in docs/TRADE_RULES.md. Each test ends by checking the global invariants.
 import { afterEach, describe, expect, it } from "vitest";
-import { setupTestApp } from "./helpers";
+import { setupTestApp, TEST_CRON_SECRET } from "./helpers";
 
-const { user, raw, checkInvariants } = await setupTestApp();
+const { app, user, raw, checkInvariants } = await setupTestApp();
 
 const NO_VIOLATIONS = { lockedByEndedTrade: 0, lockedByOtherOwner: 0, lockedWithoutEntry: 0, tradesWithoutEvents: 0 };
 afterEach(async () => {
@@ -376,6 +376,32 @@ describe("ending trades", () => {
     expect(res.status).toBe(200);
     expect(res.body.status).toBe("LOCKED");
     void bob;
+  });
+
+  it("the cron sweep expires overdue trades nobody opened, and needs the secret", async () => {
+    const { a1, b1, tradeId } = await basicTrade();
+    const fresh = await basicTrade();
+    await raw`UPDATE trades SET expires_at = now() - interval '1 minute' WHERE id = ${tradeId}`;
+    const sweep = (authorization?: string) =>
+      app.inject({ method: "GET", url: "/api/cron/expire-trades", headers: authorization ? { authorization } : {} });
+
+    expect((await sweep()).statusCode).toBe(401);
+    expect((await sweep("Bearer wrong")).statusCode).toBe(401);
+    expect((await sweep(TEST_CRON_SECRET)).statusCode).toBe(401);
+    const [before] = await raw`SELECT status FROM trades WHERE id = ${tradeId}`;
+    expect(before!.status).toBe("NEGOTIATING");
+
+    const res = await sweep(`Bearer ${TEST_CRON_SECRET}`);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ expired: 1 });
+    const [after] = await raw`SELECT status FROM trades WHERE id = ${tradeId}`;
+    expect(after!.status).toBe("EXPIRED");
+    expect((await itemState(a1)).reserved_by_trade_id).toBeNull();
+    expect((await itemState(b1)).reserved_by_trade_id).toBeNull();
+    const [untouched] = await raw`SELECT status FROM trades WHERE id = ${fresh.tradeId}`;
+    expect(untouched!.status).toBe("NEGOTIATING");
+    // Vercel may call a cron twice: the second run finds nothing to do.
+    expect((await sweep(`Bearer ${TEST_CRON_SECRET}`)).json()).toEqual({ expired: 0 });
   });
 });
 

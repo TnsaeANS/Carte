@@ -81,9 +81,9 @@ pnpm typecheck
 
 ## Deploy
 
-Free setup: **Render** (one Docker web service, the API serves the built web app) + **Neon** (Postgres) + **Cloudinary** (photos).
-Every push runs CI (typecheck, tests, build, and a smoke test of the Docker image); Render deploys `main` once CI passes.
-Migrations run automatically on start.
+Free setup: **Vercel** (the web app as static files, the API as one Vercel Function) + **Neon** (Postgres) + **Cloudinary** (photos).
+Vercel deploys every push from GitHub: `main` goes to production (migrations run during that build), other branches get preview links.
+CI runs typecheck, tests, build and a smoke test of the Vercel build. A Docker image is kept as a fallback for long-running hosts.
 
 Step by step, including the free-tier limits: [docs/DEPLOY.md](docs/DEPLOY.md).
 
@@ -91,6 +91,6 @@ Step by step, including the free-tier limits: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 - [`docs/TRADE_RULES.md`](docs/TRADE_RULES.md): the trade engine spec. **Read this before touching trades.**
 - [`docs/API.md`](docs/API.md): every endpoint and the events it writes
-- [`docs/DEPLOY.md`](docs/DEPLOY.md): hosting, environment variables, the CI/deploy pipeline
+- [`docs/DEPLOY.md`](docs/DEPLOY.md): hosting on Vercel, environment variables, the CI/deploy pipeline
 - [`docs/ROADMAP.md`](docs/ROADMAP.md): what's next and where it plugs in
 - [`CLAUDE.md`](CLAUDE.md): guide for AI agents working on this repo

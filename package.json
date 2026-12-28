@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "pnpm --parallel --filter @tradecards/api --filter @tradecards/web dev",
     "build": "pnpm --filter @tradecards/web build",
+    "vercel-build": "pnpm build && pnpm --filter @tradecards/api build:vercel",
     "start": "pnpm --filter @tradecards/api start",
     "test": "pnpm --filter @tradecards/api test",
     "typecheck": "pnpm -r typecheck",

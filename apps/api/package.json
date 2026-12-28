@@ -12,7 +12,9 @@
     "db:migrate": "tsx --env-file=../../.env src/db/migrate.ts",
     "db:seed": "tsx --env-file=../../.env src/db/seed.ts",
     "db:migrate:neon": "tsx --env-file=../../.env.neon src/db/migrate.ts",
-    "db:seed:neon": "tsx --env-file=../../.env.neon src/db/seed.ts"
+    "db:seed:neon": "tsx --env-file=../../.env.neon src/db/seed.ts",
+    "build:vercel": "tsx scripts/build-vercel.ts",
+    "serve:vercel": "tsx scripts/serve-vercel-output.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.0",
@@ -27,6 +29,7 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "drizzle-kit": "^0.31.0",
+    "esbuild": "^0.25.12",
     "typescript": "^5.9.0",
     "vitest": "^3.2.0"
   }

@@ -28,4 +28,4 @@ What's deliberately **not** in the MVP, and where each piece plugs in. The schem
 
 The modular monolith scales a long way: a single Postgres + a couple of app instances behind a load balancer.
 If you run more than one instance, the expiry job is safe to run on all of them (each expiry locks its trade row),
-but you may want to move it to one worker. Extract a module into its own service only when a real constraint forces it.
+but you may want to move it to one worker. On Vercel the sweep is a daily cron route instead (`jobs/expire-trades.ts`). Extract a module into its own service only when a real constraint forces it.

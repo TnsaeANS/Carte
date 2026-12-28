@@ -1,104 +1,76 @@
 # Handoff: deploying Carte (state as of 2026-12-28)
 
-Read this first, then `CLAUDE.md` and `docs/DEPLOY.md`. Nothing below is committed yet.
+Read this first, then `CLAUDE.md` and `docs/DEPLOY.md`.
 
 ## Goal
 
-Put Carte on the web for free: **Render** (one Docker web service; the API also serves the React app) + **Neon** (Postgres)
-+ **Cloudinary** (photos), with **GitHub Actions** as the pipeline (Render deploys `main` only after CI passes).
-Local development stays on the **Docker** Postgres from `docker-compose.yml`, so it works offline.
+Put Carte on the web for free: **Vercel** (web app as static files + the API as one Vercel Function) + **Neon** (Postgres)
++ **Cloudinary** (photos). GitHub Actions runs the checks. Local development stays on the Docker Postgres from
+`docker-compose.yml`, so it works offline. The user first picked Render, then switched to Vercel (they already have an account).
 
 ## Where things stand
 
 | Step | Status |
 |---|---|
-| Code for deploy, uploads, photos | Done, tests green (62 passing), **not committed** |
+| Deploy pipeline, uploads, demo photos, homepage/footer work | Committed and on `main` (`dab1b9b`) |
+| Vercel support (branch `vercel-deploy`) | Done, 66 tests green, Vercel build served and smoke-tested locally |
 | Neon database (Frankfurt) | Created by the user, migrated (10 tables), **empty, not seeded** |
-| Commit + push to GitHub | **Waiting for the user's OK** (see "Decisions pending") |
-| Render service | **Not created.** The user does this in the dashboard: New → Blueprint → repo → paste `DATABASE_URL` |
-| Cloudinary | **Not set up.** Needed before real users upload photos on the live site |
+| Vercel project | **Not created.** The user imports the repo and sets env vars (DEPLOY.md step 3) |
+| Cloudinary | **Not set up.** Required on Vercel: uploads fail without it |
 
-## What was built in the last session (all uncommitted)
+## How the Vercel build works
 
-- **Deploy pipeline**: `render.yaml` (free Docker service, region frankfurt, `autoDeployTrigger: checksPass`,
-  health check `/api/health`); `.github/workflows/ci.yml` gained a second job that builds the Docker image, boots it on an
-  empty Postgres, curls the app/routes/a demo photo, and runs the seed. `Dockerfile` tweaked. Guide: `docs/DEPLOY.md`.
-- **Neon fix**: `normalizeDatabaseUrl()` in `apps/api/src/db/client.ts` drops `channel_binding=...` from the URL
-  (postgres.js would send it to the server as a setting and fail). Test: `apps/api/test/db-url.test.ts`.
-- **Photo uploads** (`apps/api/src/modules/uploads/`): `GET /api/uploads/status` → `{ mode: "cloudinary" | "local" }`.
-  - With `CLOUDINARY_URL`: `POST /api/uploads/sign` returns a signed ticket; the browser uploads straight to Cloudinary.
-  - Without it: `POST /api/uploads/file` (raw body, jpeg/png/webp checked by magic bytes, 10 MB) saves to
-    `apps/api/uploads/` (git-ignored, or `UPLOAD_DIR`), served at `GET /api/files/:name`. Fine locally; **Render's disk is
-    wiped each deploy**, so production needs Cloudinary (the server logs a warning otherwise).
-  - Shared: `imageUrlSchema` (http(s), `/api/files/<32 hex>.<ext>`, `/seed/<name>.jpg`), `UploadStatus`, `UploadTicket`,
-    `MAX_UPLOAD_BYTES`. Tests: `apps/api/test/uploads.test.ts`.
-- **Web**: `PhotoPicker.tsx` (upload from device, paste link, make cover, remove) replaces the image-URL textarea in
-  `ItemFormPage.tsx`. `PhotoViewer.tsx` rewritten: whole photo (`object-fit: contain` on a blurred backdrop), ◀ ▶ arrows,
-  sliding strip, swipe, ←/→ keys, dots, thumbnails. Card says "1 photo" not "1 photos". Styles at the photo-picker and
-  photo-viewer blocks in `styles.css`.
-- **Demo photos**: `apps/web/public/seed/` holds 20 real photos (CC0 / public domain / CC BY / CC BY-SA, credited in
-  `seed/CREDITS.md`) plus close-up crops `<name>-2.jpg` and, for 11 items, `<name>-3.jpg`. `seed.ts` attaches every
-  file that exists for an item. Two of Bob's items were renamed to fit their photos: "Castle Siege" → "Wooden Chess Set",
-  "Storm Golem" → "Antique Card Deck"; a few descriptions were reworded to match photos.
-- **Scripts**: `pnpm db:migrate:neon` / `pnpm db:seed:neon` read `.env.neon` (git-ignored; template `.env.neon.example`).
-- Docs updated: README (Deploy), `docs/API.md` (uploads), `docs/DESIGN.md` (photos), `docs/ROADMAP.md` (upload item removed),
-  `.env.example` (`CLOUDINARY_URL`).
+- `vercel.json`: framework "Other", install `pnpm install --frozen-lockfile`, build `pnpm vercel-build`.
+- `pnpm vercel-build` = `pnpm build` (web) + `apps/api/scripts/build-vercel.ts`. That writes `.vercel/output` (Build Output API v3):
+  - `static/`: the web app.
+  - `functions/api.func`: `src/vercel.ts` bundled with esbuild into one ESM file, with a banner shimming `require` and `__dirname` for CJS dependencies. `NODE_ENV` is inlined as production. Runtime is `nodejs<build node major>.x`, region `fra1`.
+  - `config.json`: `/api/*` → the function, then the filesystem, then `index.html`. Plus a daily cron at 04:00 UTC on `/api/cron/expire-trades`.
+  - Migrations run only when `VERCEL_ENV=production`, against `config.migrationDatabaseUrl` (`DATABASE_URL_UNPOOLED`, or `DATABASE_URL` minus `-pooler`).
+- `src/vercel.ts`: builds the Fastify app once per instance (`createDb(url, { serverless: true })` means max 1 connection, `prepare: false` for Neon's PgBouncer), then `app.server.emit("request", req, res)`.
+- `GET /api/cron/expire-trades` (`jobs/expire-trades.ts`) needs `Authorization: Bearer $CRON_SECRET`. The test is in `trades.test.ts`.
+  The Hobby plan allows crons only once a day; lazy expiry keeps trades correct (TRADE_RULES §7 updated).
+- `pnpm --filter @tradecards/api serve:vercel` serves `.vercel/output` locally, mimicking Vercel's routing. CI's "Vercel build smoke test" job uses it.
+- `render.yaml` was removed. The Dockerfile and its CI job stay as a fallback for long-running hosts.
 
-**Not the last session's work, also uncommitted**: the user's own in-progress changes: `CardView.tsx`, `Footer.tsx`,
-`HomePage.tsx`, `App.tsx`, parts of `styles.css` / `ItemCard.tsx` / `DESIGN.md`, and `docker-compose.yml` (port 5433).
-Ask before committing these.
+## Not verified yet (check on the first real deploy)
+
+- That Vercel picks up `.vercel/output` produced by the build command with framework "Other". It's the documented Build Output API path, but it was never tried on this project.
+- That the function sees the original URL (`/api/items/...`) in `req.url` after the `dest: "/api"` route. If every API call 404s, this is why.
+- The Cloudinary upload path against real Cloudinary (unit tests only so far).
+- The photo viewer and photo picker were never checked in a browser.
 
 ## Environment facts (this Windows machine)
 
-- **`pnpm` is not on PATH.** Use `corepack pnpm ...`, or have the user run `corepack enable` once. Repo scripts call
-  `pnpm` internally, so `corepack pnpm typecheck` fails unless pnpm is on PATH (a shim earlier worked around this).
-- **Docker Desktop is off.** `.env` points at the Docker Postgres on **5433**, which holds the user's earlier local data
-  (e.g. a user "alice"). Start Docker Desktop, `docker compose up -d`, then `pnpm dev` normally.
-- **Local PostgreSQL 17** (installed on Windows, port 5432, user/password `postgres`) has two databases created last
-  session: `carte_dev` (demo seed) and `carte_ci_test` (tests wipe it). Neither is needed once Docker runs; the user
-  may want them dropped.
-- Tests: `TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/carte_ci_test pnpm test` (or the Docker one).
-- `curl` here needs `--ssl-no-revoke` (Windows certificate revocation check fails).
-- Openverse allows only 10 anonymous searches a day; Wikimedia Commons API works. The photo-picking scripts lived in a
-  temp folder and are gone.
+- **`pnpm` is not on PATH.** Ask the user to run `corepack enable` once. Until then, put a `pnpm` shim and a `pnpm.cmd`
+  shim (`@corepack pnpm %*`) on PATH: repo scripts call `pnpm` through cmd.exe.
+- **`gh` is not logged in** (`gh auth login`), so PRs and CI runs can't be checked from here. Plain `git push` works.
+- **Docker Desktop is off.** `.env` points at the Docker Postgres on **5433**, which holds the user's earlier local data.
+- **Local PostgreSQL 17** (Windows, port 5432, `postgres`/`postgres`) has `carte_dev` (demo seed), `carte_ci_test` (tests wipe it)
+  and `carte_vercel_smoke` (made for the Vercel smoke test; holds one test user "smoke"). All three can be dropped.
+- Tests: `TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/carte_ci_test pnpm test`.
+- `curl` to the internet needs `--ssl-no-revoke` here.
 
 ## Databases
 
 | Database | Use | Notes |
 |---|---|---|
 | Docker Postgres, port 5433 (`.env`) | local dev, offline | user's old data |
-| **Neon, AWS eu-central-1 (Frankfurt)** (`.env.neon`) | the live site | migrated, empty. Use the **direct** host (no `-pooler`) |
-| Neon, ap-southeast-2 (Sydney) | **another app's database, not Carte's** | Carte tables were added by mistake and then removed. Don't touch it |
+| **Neon, AWS eu-central-1 (Frankfurt)** (`.env.neon`) | the live site | migrated, empty. Vercel gets the **pooled** string |
+| Neon, ap-southeast-2 (Sydney) | **another app's database, not Carte's** | Don't touch it |
 
-Both Neon passwords were pasted into the last chat. Recommend the user resets them (Neon → Settings → Roles), then
-updates `.env.neon` and Render.
-
-## Decisions pending (ask the user)
-
-1. **Commit and push to `main`?** Including or excluding their own unfinished homepage/footer/card-view changes.
-   `gh` is not logged in; plain `git push` uses their git credentials.
-2. **Seed the live database?** `pnpm db:seed:neon` adds 4 demo users (password `password123`, public) and their items.
-   The seed refuses to run on a database that already has those users.
-3. **Their own photos?** They asked about using local photos. Offered: they name a folder, we match photos to the 20 demo
-   items and replace files in `apps/web/public/seed/` (same names). Remind them the photos become public.
+Both Neon passwords were pasted into an earlier chat. Recommend the user resets them (Neon → Settings → Roles), then
+updates `.env.neon` and Vercel.
 
 ## Next steps, in order
 
-1. Get the answers above, commit, push. Watch the first CI run (the Docker smoke job has never run yet).
-2. User creates the Render Blueprint and pastes `DATABASE_URL` (Frankfurt, direct). Confirm `https://<service>.onrender.com/api/health`.
-3. User creates a Cloudinary account; add `CLOUDINARY_URL` in Render. Test one real upload (the Cloudinary path is
-   covered by unit tests only, never tried against real Cloudinary).
-4. Optional: UptimeRobot ping on `/api/health` every 10 min so the free service doesn't sleep.
+1. Merge `vercel-deploy` into `main`.
+2. The user imports the repo in Vercel and sets `DATABASE_URL` (pooled), `CLOUDINARY_URL` and `CRON_SECRET` for Production only.
+3. Confirm `/api/health`, sign-up, a photo upload, the cron job listed, and the function in `fra1`.
+4. Optional: seed the live database (`pnpm db:seed:neon`; demo users are public), a custom domain, and branch protection on `main`.
 
-## Not verified yet
-
-- The new photo viewer and photo picker were not checked in a browser (typecheck/build pass; API paths tested).
-- `autoDeployTrigger: checksPass` in `render.yaml` is from memory of Render's blueprint spec; confirm on first deploy
-  that Render waits for CI.
-
-## Lessons from last session
+## Lessons from earlier sessions
 
 - **Never wipe or reseed a database without checking it for real data and asking.** A `TRUNCATE` + reseed of `carte_dev`
-  deleted an account ("mural") the user had just created. It was not recoverable.
+  once deleted an account the user had just created.
 - Don't point `pnpm dev` at Neon: local experiments would land in live data.
 - Check a database's existing tables before migrating into it (the Sydney one belonged to another app).

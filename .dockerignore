@@ -5,3 +5,4 @@ node_modules
 .git
 apps/api/uploads
 .env.neon
+.vercel

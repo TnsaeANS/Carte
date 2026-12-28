@@ -8,3 +8,5 @@ dist
 apps/api/uploads
 # Neon connection string for the live database (never commit)
 .env.neon
+# Vercel build output (pnpm vercel-build) and CLI project link
+.vercel

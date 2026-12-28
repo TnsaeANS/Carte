@@ -1,4 +1,4 @@
-# The production pipeline. Render deploys main only once every job here passes (render.yaml: autoDeployTrigger: checksPass).
+# Checks every push and PR. Vercel deploys on its own from GitHub (see docs/DEPLOY.md), so keep main green.
 name: CI
 on:
   push:
@@ -35,8 +35,58 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  vercel:
+    name: Vercel build smoke test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: carte
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # VERCEL_ENV=production makes the build apply migrations, as it does on Vercel.
+      VERCEL_ENV: production
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/carte?sslmode=disable&channel_binding=disable
+      CRON_SECRET: ci-cron-secret-0123456789
+      PORT: "10000"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the Vercel output (web app, bundled API function, routes) and migrate
+        run: pnpm vercel-build
+      - name: Serve the output the way Vercel routes it
+        run: pnpm --filter @tradecards/api serve:vercel > serve.log 2>&1 &
+      - name: Wait for /api/health
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:10000/api/health; then exit 0; fi
+            sleep 1
+          done
+          cat serve.log
+          exit 1
+      - name: Check the web app, its routes, demo photos, the API and the cron route
+        run: |
+          curl -fsS http://localhost:10000/ | grep -q '<div id="root">'
+          curl -fsS http://localhost:10000/inventory | grep -q '<div id="root">'
+          curl -fsS -o /dev/null http://localhost:10000/seed/denim-jacket.jpg
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:10000/api/nope)" = 404
+          curl -fsS http://localhost:10000/api/listings
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:10000/api/cron/expire-trades)" = 401
+          curl -fsS -H "Authorization: Bearer $CRON_SECRET" http://localhost:10000/api/cron/expire-trades
+      - if: always()
+        run: tail -50 serve.log
+
   docker:
-    name: Docker image smoke test
+    name: Docker image smoke test (fallback host)
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -51,7 +101,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build the production image
         run: docker build -t carte .
-      - name: Start it the way Render does (migrations run on boot)
+      - name: Start it (migrations run on boot)
         run: >-
           docker run -d --name carte --network host
           -e NODE_ENV=production -e PORT=10000

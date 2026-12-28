@@ -16,6 +16,6 @@ export async function runMigrations(url: string) {
 
 // Run directly: `pnpm db:migrate`
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  await runMigrations(config.databaseUrl);
+  await runMigrations(config.migrationDatabaseUrl);
   console.log("Migrations applied.");
 }

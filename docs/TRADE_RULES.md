@@ -110,7 +110,9 @@ Edits are frozen so the other party always sees what they agreed to. Item deleti
 
 - The proposer picks 1 hour to 7 days (`MAX_TRADE_HOURS = 168`).
 - **Lazy**: any read or action on an overdue trade expires it first.
-- **Sweep**: a background job (every 60s) expires overdue trades nobody has opened.
+- **Sweep**: expires overdue trades nobody has opened. On a long-running server (`pnpm dev`, Docker) a background job runs every 60s;
+  on Vercel it's `GET /api/cron/expire-trades`, called by Vercel Cron once a day (the free plan's limit). Lazy expiry and
+  the blocker rule keep trades correct between sweeps: the sweep only tidies items still locked by an overdue trade nobody has opened.
 - **Blockers**: before an Accept, overdue trades that hold this trade's items are expired so they don't block it.
 
 ## 8. Contacts and reputation

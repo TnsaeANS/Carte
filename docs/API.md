@@ -77,3 +77,9 @@ Adding, removing and the first accept need it to be your turn (`turn === mySide`
 | GET | `/notifications/unread-count` |
 | POST | `/notifications/:id/read` |
 | POST | `/notifications/read-all` |
+
+## Jobs
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/cron/expire-trades` | Only exists when `CRON_SECRET` is set. Needs `Authorization: Bearer <CRON_SECRET>` (401 otherwise). Expires overdue trades (TRADE_RULES §7) and returns `{ expired }`. Vercel Cron calls it daily. |

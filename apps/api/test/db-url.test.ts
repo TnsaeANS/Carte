@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { normalizeDatabaseUrl } from "../src/db/client";
+import { directDatabaseUrl, normalizeDatabaseUrl } from "../src/db/client";
+
+describe("directDatabaseUrl", () => {
+  it.each([
+    ["postgres://u:p@ep-cool-name-123-pooler.eu-central-1.aws.neon.tech/db?sslmode=require", "postgres://u:p@ep-cool-name-123.eu-central-1.aws.neon.tech/db?sslmode=require"],
+    ["postgres://u:p@ep-cool-name-123.eu-central-1.aws.neon.tech/db", "postgres://u:p@ep-cool-name-123.eu-central-1.aws.neon.tech/db"],
+    ["postgres://u:p@localhost:5432/db", "postgres://u:p@localhost:5432/db"],
+  ])("%s", (input, expected) => {
+    expect(directDatabaseUrl(input)).toBe(expected);
+  });
+});
 
 describe("normalizeDatabaseUrl", () => {
   it.each([
