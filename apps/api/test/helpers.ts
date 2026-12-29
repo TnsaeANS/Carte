@@ -3,16 +3,15 @@ import postgres from "postgres";
 import { afterAll, beforeEach } from "vitest";
 import { buildApp } from "../src/app";
 import { createDb } from "../src/db/client";
-import type { CloudinaryConfig } from "../src/modules/uploads/cloudinary";
 
 const url = process.env.TEST_DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/tradecards_test";
 
 /** The test app's CRON_SECRET (enables GET /api/cron/expire-trades). */
 export const TEST_CRON_SECRET = "test-cron-secret-0123456789";
 
-export async function setupTestApp(opts: { cloudinary?: CloudinaryConfig } = {}) {
+export async function setupTestApp(opts: { blobToken?: string } = {}) {
   const { db, client } = createDb(url);
-  const app = await buildApp({ db, cloudinary: opts.cloudinary ?? null, cronSecret: TEST_CRON_SECRET });
+  const app = await buildApp({ db, blobToken: opts.blobToken ?? null, cronSecret: TEST_CRON_SECRET });
   const raw = postgres(url, { onnotice: () => {} });
 
   beforeEach(async () => {

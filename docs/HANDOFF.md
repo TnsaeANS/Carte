@@ -5,7 +5,7 @@ Read this first, then `CLAUDE.md` and `docs/DEPLOY.md`.
 ## Goal
 
 Put Carte on the web for free: **Vercel** (web app as static files + the API as one Vercel Function) + **Neon** (Postgres)
-+ **Cloudinary** (photos). GitHub Actions runs the checks. Local development stays on the Docker Postgres from
++ **Vercel Blob** (photos; Cloudinary was dropped because its dashboard was too slow for the user). GitHub Actions runs the checks. Local development stays on the Docker Postgres from
 `docker-compose.yml`, so it works offline. The user first picked Render, then switched to Vercel (they already have an account).
 
 ## Where things stand
@@ -13,10 +13,10 @@ Put Carte on the web for free: **Vercel** (web app as static files + the API as 
 | Step | Status |
 |---|---|
 | Deploy pipeline, uploads, demo photos, homepage/footer work | Committed and on `main` (`dab1b9b`) |
-| Vercel support (branch `vercel-deploy`) | Done, 66 tests green, Vercel build served and smoke-tested locally |
+| Vercel support + Vercel Blob photos | Merged to `main` 2026-12-29; 69 tests green, Vercel build served and smoke-tested locally |
 | Neon database (Frankfurt) | Created by the user, migrated (10 tables), **empty, not seeded** |
-| Vercel project | **Not created.** The user imports the repo and sets env vars (DEPLOY.md step 3) |
-| Cloudinary | **Not set up.** Required on Vercel: uploads fail without it |
+| Vercel project | **Created by the user** (imported the repo). It showed no pages because `main` had no `vercel.json` yet; fixed by the merge, needs confirming |
+| Vercel Blob | **Not set up.** The user creates a **Public** store in the project and connects it (adds `BLOB_READ_WRITE_TOKEN`). Uploads fail without it |
 
 ## How the Vercel build works
 
@@ -36,7 +36,8 @@ Put Carte on the web for free: **Vercel** (web app as static files + the API as 
 
 - That Vercel picks up `.vercel/output` produced by the build command with framework "Other". It's the documented Build Output API path, but it was never tried on this project.
 - That the function sees the original URL (`/api/items/...`) in `req.url` after the `dest: "/api"` route. If every API call 404s, this is why.
-- The Cloudinary upload path against real Cloudinary (unit tests only so far).
+- A real upload to Vercel Blob. Ticket signing is checked against the SDK in tests, and the browser `put()` call has only been typechecked.
+- Shrinking photos in the browser (`apps/web/src/api/upload.ts`) has never been tried in a real browser.
 - The photo viewer and photo picker were never checked in a browser.
 
 ## Environment facts (this Windows machine)
@@ -63,8 +64,8 @@ updates `.env.neon` and Vercel.
 
 ## Next steps, in order
 
-1. Merge `vercel-deploy` into `main`.
-2. The user imports the repo in Vercel and sets `DATABASE_URL` (pooled), `CLOUDINARY_URL` and `CRON_SECRET` for Production only.
+1. Confirm the production deploy of `main` builds (needs `DATABASE_URL` for Production, or the build stops on purpose) and shows pages.
+2. The user imports the repo in Vercel and sets `DATABASE_URL` (pooled) and `CRON_SECRET` for Production only, then connects a Public Blob store and redeploys.
 3. Confirm `/api/health`, sign-up, a photo upload, the cron job listed, and the function in `fra1`.
 4. Optional: seed the live database (`pnpm db:seed:neon`; demo users are public), a custom domain, and branch protection on `main`.
 

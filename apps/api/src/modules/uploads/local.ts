@@ -1,6 +1,6 @@
-// Fallback photo storage on the server's own disk, used when Cloudinary isn't configured (local development).
+// Fallback photo storage on the server's own disk, used when Vercel Blob isn't configured (local development).
 // Files are named by random id, checked by their first bytes (not the browser's claim), and served from /api/files/<name>.
-// Hosts like Render wipe the disk on every deploy, so production should set CLOUDINARY_URL instead.
+// Most hosts wipe the disk on every deploy (and Vercel Functions can't write at all), so production uses Vercel Blob.
 import { randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";

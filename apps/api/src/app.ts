@@ -12,7 +12,6 @@ import { itemRoutes } from "./modules/items/routes";
 import { listingRoutes } from "./modules/listings/routes";
 import { notificationRoutes } from "./modules/notifications/routes";
 import { tradeRoutes } from "./modules/trades/routes";
-import type { CloudinaryConfig } from "./modules/uploads/cloudinary";
 import { defaultUploadDir } from "./modules/uploads/local";
 import { uploadRoutes } from "./modules/uploads/routes";
 import { userRoutes } from "./modules/users/routes";
@@ -27,7 +26,8 @@ export async function buildApp(opts: {
   db: Db;
   logger?: boolean;
   serveWeb?: boolean;
-  cloudinary?: CloudinaryConfig | null;
+  /** Vercel Blob read-write token; null = photos are stored on this server's disk. */
+  blobToken?: string | null;
   uploadDir?: string;
   /** Enables GET /api/cron/expire-trades (Vercel Cron). */
   cronSecret?: string | null;
@@ -59,7 +59,7 @@ export async function buildApp(opts: {
       await api.register(listingRoutes);
       await api.register(tradeRoutes);
       await api.register(notificationRoutes);
-      await api.register(uploadRoutes({ cloudinary: opts.cloudinary ?? null, localDir: opts.uploadDir ?? defaultUploadDir }));
+      await api.register(uploadRoutes({ blobToken: opts.blobToken ?? null, localDir: opts.uploadDir ?? defaultUploadDir }));
       await api.register(expiryCronRoutes(opts.cronSecret ?? null));
     },
     { prefix: "/api" },

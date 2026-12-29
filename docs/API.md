@@ -41,9 +41,9 @@ Request schemas: `packages/shared/src/schemas.ts`. Response types: `packages/sha
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/uploads/status` | `{ mode }`: `"cloudinary"` when `CLOUDINARY_URL` is set, otherwise `"local"` |
-| POST | `/uploads/sign` | Cloudinary mode, logged in. Returns an `UploadTicket` `{ uploadUrl, fields }`: POST the file plus `fields` to Cloudinary and put the returned `secure_url` in the item's `imageUrls`. 409 in local mode. |
-| POST | `/uploads/file` | Local mode, logged in. Body: the raw file, `Content-Type: image/jpeg\|png\|webp`, max 10 MB. The format is checked from the file's bytes. 201 `{ url }` (`/api/files/<id>.<ext>`). 409 in Cloudinary mode, 413 too big, 400 `NOT_AN_IMAGE`. |
+| GET | `/uploads/status` | `{ mode }`: `"blob"` when `BLOB_READ_WRITE_TOKEN` is set, otherwise `"local"` |
+| POST | `/uploads/sign` | Blob mode, logged in. Body `{ contentType: "image/jpeg"\|"image/png"\|"image/webp" }`. Returns an `UploadTicket` `{ pathname, clientToken }`, valid 10 minutes for that one path, that format and 10 MB: call `put(pathname, file, { access: "public", token: clientToken, contentType })` from `@vercel/blob/client` and put the returned `url` in the item's `imageUrls`. 400 for other formats, 409 in local mode. |
+| POST | `/uploads/file` | Local mode, logged in. Body: the raw file, `Content-Type: image/jpeg\|png\|webp`, max 10 MB. The format is checked from the file's bytes. 201 `{ url }` (`/api/files/<id>.<ext>`). 409 in Blob mode, 413 too big, 400 `NOT_AN_IMAGE`. |
 | GET | `/files/:name` | serves a locally stored photo |
 
 ## Trades

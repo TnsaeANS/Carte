@@ -45,7 +45,7 @@ export function useListings(q: Partial<ListingsQuery>) {
   });
 }
 
-/** Where photo uploads go: Cloudinary, or this server when Cloudinary isn't configured. */
+/** Where photo uploads go: Vercel Blob, or this server when Blob isn't configured. */
 export const useUploadStatus = () =>
   useQuery({ queryKey: keys.uploadStatus, queryFn: () => api<UploadStatus>("/uploads/status"), staleTime: Infinity });
 

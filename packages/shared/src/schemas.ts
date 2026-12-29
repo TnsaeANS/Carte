@@ -8,6 +8,7 @@ import {
   MAX_IMAGES_PER_ITEM,
   MAX_MESSAGE_LENGTH,
   MAX_TRADE_HOURS,
+  UPLOAD_CONTENT_TYPES,
   VISIBILITIES,
 } from "./enums";
 
@@ -37,8 +38,8 @@ export const contactSchema = z.object({
 export type ContactInput = z.infer<typeof contactSchema>;
 
 /**
- * An item photo: an http(s) URL (Cloudinary uploads, pasted links), a photo the server stored itself
- * (`/api/files/<id>.<ext>`, when Cloudinary isn't configured), or a demo photo bundled with the web app
+ * An item photo: an http(s) URL (Vercel Blob uploads, pasted links), a photo the server stored itself
+ * (`/api/files/<id>.<ext>`, when Vercel Blob isn't configured), or a demo photo bundled with the web app
  * (`/seed/<name>.jpg`, see apps/web/public/seed).
  */
 export const imageUrlSchema = z
@@ -107,3 +108,9 @@ export const messageSchema = z.object({
 export const problemSchema = z.object({
   reason: z.string().trim().min(1).max(1000),
 });
+
+/** POST /api/uploads/sign: the format of the photo about to be uploaded (after the browser shrinks it). */
+export const uploadSignSchema = z.object({
+  contentType: z.enum(UPLOAD_CONTENT_TYPES),
+});
+export type UploadSignInput = z.infer<typeof uploadSignSchema>;

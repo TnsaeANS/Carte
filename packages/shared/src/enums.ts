@@ -80,7 +80,10 @@ export const CURRENCY = "ETB";
 /** Quick amounts in the money pickers, in whole birr. Any other amount can be typed. */
 export const MONEY_NOTES = [100, 300, 500] as const;
 export const MAX_IMAGES_PER_ITEM = 5;
-/** Largest photo a user can upload (Cloudinary's free-plan limit is 10 MB). */
+/** Largest photo a user can upload, after the browser has shrunk it (apps/web/src/api/upload.ts). */
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+/** Photo formats every browser can show. (iPhones turn HEIC into JPEG when a web page asks for a photo.) */
+export const UPLOAD_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+export type UploadContentType = (typeof UPLOAD_CONTENT_TYPES)[number];
 export const MAX_MESSAGE_LENGTH = 2000;
 export const MESSAGES_PER_MINUTE = 10;

@@ -1,5 +1,5 @@
 import { directDatabaseUrl } from "./db/client";
-import { parseCloudinaryUrl } from "./modules/uploads/cloudinary";
+import { parseBlobToken } from "./modules/uploads/blob";
 import { defaultUploadDir } from "./modules/uploads/local";
 
 const databaseUrl = process.env.DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/tradecards";
@@ -13,8 +13,8 @@ export const config = {
   sessionDays: 30,
   /** How often the background job expires overdue trades. */
   expirySweepMs: 60_000,
-  /** Photo uploads go to Cloudinary when this is set... */
-  cloudinary: parseCloudinaryUrl(process.env.CLOUDINARY_URL),
+  /** Photo uploads go to Vercel Blob when this is set (connect a Blob store to the Vercel project)... */
+  blobToken: parseBlobToken(process.env.BLOB_READ_WRITE_TOKEN),
   /** ...otherwise to this folder on the server's disk (fine locally; wiped on every deploy on most hosts). */
   uploadDir: process.env.UPLOAD_DIR ?? defaultUploadDir,
   /** Vercel Cron sends this as `Authorization: Bearer <secret>`. Unset = no /api/cron routes. */

@@ -10,8 +10,8 @@ import { createDb } from "./db/client";
 const ready = (async () => {
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set for this deployment (Vercel → Settings → Environment Variables)");
   const { db } = createDb(config.databaseUrl, { serverless: true });
-  const app = await buildApp({ db, logger: true, cloudinary: config.cloudinary, cronSecret: config.cronSecret });
-  if (!config.cloudinary) app.log.warn("CLOUDINARY_URL is not set: photo uploads will fail (a Vercel Function can't keep files)");
+  const app = await buildApp({ db, logger: true, blobToken: config.blobToken, cronSecret: config.cronSecret });
+  if (!config.blobToken) app.log.warn("BLOB_READ_WRITE_TOKEN is not set: photo uploads will fail (connect a Blob store to this project)");
   if (!config.cronSecret) app.log.warn("CRON_SECRET is not set: the daily expiry sweep (/api/cron/expire-trades) is off");
   await app.ready();
   return app;

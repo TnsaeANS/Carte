@@ -1,5 +1,5 @@
-// Photo uploads (signed Cloudinary tickets) and the image URLs items accept.
-import { createHash } from "node:crypto";
+// Photo uploads (Vercel Blob tickets, or files stored on the server) and the image URLs items accept.
+import { createHmac } from "node:crypto";
 import { MAX_UPLOAD_BYTES } from "@tradecards/shared";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app";
 import { createDb } from "../src/db/client";
-import { parseCloudinaryUrl, signParams, uploadTicket } from "../src/modules/uploads/cloudinary";
+import { blobUploadTicket, parseBlobToken, TICKET_MINUTES } from "../src/modules/uploads/blob";
 import { TEST_DB_URL } from "./global-setup";
 import { setupTestApp } from "./helpers";
 
@@ -22,51 +22,72 @@ async function loginCookie(target: typeof app, name: string) {
   return { tc_session: res.cookies.find((c) => c.name === "tc_session")!.value };
 }
 
-const cloudinary = { cloudName: "demo-cloud", apiKey: "123456", apiSecret: "s3cret" };
-const { app, user, raw } = await setupTestApp({ cloudinary });
+/** A made-up read-write token in Vercel's format (store "teststore1"). Signing is local, so no network is needed. */
+const BLOB_TOKEN = "vercel_blob_rw_teststore1_s3cretS3cretS3cret";
+const { app, user, raw } = await setupTestApp({ blobToken: BLOB_TOKEN });
 
-describe("Cloudinary signing", () => {
-  it("parses the CLOUDINARY_URL from the dashboard", () => {
-    expect(parseCloudinaryUrl("cloudinary://123456:s3cret@demo-cloud")).toEqual(cloudinary);
-    expect(parseCloudinaryUrl(undefined)).toBeNull();
-    expect(() => parseCloudinaryUrl("https://example.com")).toThrow(/CLOUDINARY_URL/);
+/** Opens a client token (`vercel_blob_client_<store>_<base64 of "<hmac>.<base64 payload>">`). */
+function openClientToken(token: string) {
+  const m = /^vercel_blob_client_([^_]+)_(.+)$/.exec(token);
+  if (!m) throw new Error(`not a client token: ${token}`);
+  const [hmac, payload] = Buffer.from(m[2]!, "base64").toString().split(".");
+  return { store: m[1], hmac, payload: payload!, rules: JSON.parse(Buffer.from(payload!, "base64").toString()) };
+}
+
+describe("Vercel Blob tickets", () => {
+  it("checks the token's shape", () => {
+    expect(parseBlobToken(undefined)).toBeNull();
+    expect(parseBlobToken(` ${BLOB_TOKEN} `)).toBe(BLOB_TOKEN);
+    expect(() => parseBlobToken("cloudinary://1:2@x")).toThrow(/BLOB_READ_WRITE_TOKEN/);
   });
 
-  it("signs sorted params followed by the secret (Cloudinary's documented example)", () => {
-    // From https://cloudinary.com/documentation/authentication_signatures
-    const expected = createHash("sha1").update("eager=w_400,h_300,c_pad|w_260,h_200,c_crop&public_id=sample_image&timestamp=1315060510abcd").digest("hex");
-    expect(signParams({ timestamp: "1315060510", public_id: "sample_image", eager: "w_400,h_300,c_pad|w_260,h_200,c_crop" }, "abcd")).toBe(expected);
-    expect(expected).toBe("bfd09f95f331f558cbd1320e67aa8d488770583e");
-  });
-
-  it("puts every signed rule in the ticket, but never the secret", () => {
-    const t = uploadTicket(cloudinary, "user-1", 1_700_000_000_000);
-    expect(t.uploadUrl).toBe("https://api.cloudinary.com/v1_1/demo-cloud/image/upload");
-    expect(t.fields.folder).toBe("carte/items/user-1");
-    expect(t.fields.timestamp).toBe("1700000000");
-    const { api_key, signature, ...signed } = t.fields;
-    expect(api_key).toBe("123456");
-    expect(signature).toBe(signParams(signed, "s3cret"));
+  it("binds the token to one path in the user's folder, one format, the size limit and 10 minutes", async () => {
+    const now = 1_700_000_000_000;
+    const t = await blobUploadTicket(BLOB_TOKEN, "user-1", "image/webp", now);
+    expect(t.pathname).toMatch(/^items\/user-1\/[a-f0-9]{32}\.webp$/);
+    const token = openClientToken(t.clientToken);
+    expect(token.store).toBe("teststore1");
+    expect(token.rules).toMatchObject({
+      pathname: t.pathname,
+      allowedContentTypes: ["image/webp"],
+      maximumSizeInBytes: MAX_UPLOAD_BYTES,
+      validUntil: now + TICKET_MINUTES * 60_000,
+      addRandomSuffix: false,
+      allowOverwrite: false,
+    });
+    // Signed with the read-write token, which itself never appears in the ticket.
+    expect(token.hmac).toBe(createHmac("sha256", BLOB_TOKEN).update(token.payload).digest("hex"));
     expect(JSON.stringify(t)).not.toContain("s3cret");
+  });
+
+  it("gives every upload its own path", async () => {
+    const a = await blobUploadTicket(BLOB_TOKEN, "user-1", "image/jpeg");
+    const b = await blobUploadTicket(BLOB_TOKEN, "user-1", "image/jpeg");
+    expect(a.pathname).not.toBe(b.pathname);
   });
 });
 
 describe("POST /api/uploads/sign", () => {
   it("needs a login", async () => {
-    const res = await app.inject({ method: "POST", url: "/api/uploads/sign" });
+    const res = await app.inject({ method: "POST", url: "/api/uploads/sign", payload: { contentType: "image/jpeg" } });
     expect(res.statusCode).toBe(401);
   });
 
   it("gives a logged-in user a ticket for their own folder", async () => {
     const alice = await user("alice");
-    const res = await alice.call("POST", "/uploads/sign");
+    const res = await alice.call("POST", "/uploads/sign", { contentType: "image/jpeg" });
     expect(res.status).toBe(200);
-    expect(res.body.fields.folder).toBe(`carte/items/${alice.id}`);
-    expect(res.body.fields.signature).toMatch(/^[0-9a-f]{40}$/);
+    expect(res.body.pathname).toMatch(new RegExp(`^items/${alice.id}/[a-f0-9]{32}\\.jpg$`));
+    expect(openClientToken(res.body.clientToken).rules.pathname).toBe(res.body.pathname);
   });
 
-  it("reports Cloudinary mode, and refuses files sent to the server", async () => {
-    expect((await app.inject({ method: "GET", url: "/api/uploads/status" })).json()).toEqual({ mode: "cloudinary" });
+  it.each([undefined, { contentType: "image/svg+xml" }, { contentType: "text/html" }])("refuses %j", async (payload) => {
+    const alice = await user("alice");
+    expect((await alice.call("POST", "/uploads/sign", payload)).status).toBe(400);
+  });
+
+  it("reports Blob mode, and refuses files sent to the server", async () => {
+    expect((await app.inject({ method: "GET", url: "/api/uploads/status" })).json()).toEqual({ mode: "blob" });
     const alice = await user("alice");
     const session = await loginCookie(app, alice.name);
     const res = await app.inject({ method: "POST", url: "/api/uploads/file", headers: { "content-type": "image/png" }, payload: PNG, cookies: session });
@@ -77,7 +98,7 @@ describe("POST /api/uploads/sign", () => {
 describe("item image URLs", () => {
   it("accepts uploaded, pasted and bundled demo photos", async () => {
     const alice = await user("alice");
-    const imageUrls = ["https://res.cloudinary.com/demo-cloud/image/upload/v1/carte/items/x.jpg", "http://example.com/a.png", "/seed/denim-jacket.jpg", `/api/files/${"a".repeat(32)}.webp`];
+    const imageUrls = ["https://teststore1.public.blob.vercel-storage.com/items/u/x.jpg", "http://example.com/a.png", "/seed/denim-jacket.jpg", `/api/files/${"a".repeat(32)}.webp`];
     const id = await alice.item({ imageUrls });
     const res = await alice.call("GET", `/items/${id}`);
     expect(res.body.imageUrls).toEqual(imageUrls);
@@ -97,7 +118,7 @@ describe("item image URLs", () => {
   });
 });
 
-describe("without Cloudinary: photos stored on the server", () => {
+describe("without Vercel Blob: photos stored on the server", () => {
   let bare: Awaited<ReturnType<typeof buildApp>>;
   let dir: string;
   let end: () => Promise<void>;
@@ -125,9 +146,9 @@ describe("without Cloudinary: photos stored on the server", () => {
     session = { tc_session: reg.cookies.find((c) => c.name === "tc_session")!.value };
   });
 
-  it("reports local mode and refuses to sign Cloudinary tickets", async () => {
+  it("reports local mode and refuses to hand out Blob tickets", async () => {
     expect((await bare.inject({ method: "GET", url: "/api/uploads/status" })).json()).toEqual({ mode: "local" });
-    const res = await bare.inject({ method: "POST", url: "/api/uploads/sign", cookies: session });
+    const res = await bare.inject({ method: "POST", url: "/api/uploads/sign", payload: { contentType: "image/png" }, cookies: session });
     expect(res.statusCode).toBe(409);
   });
 

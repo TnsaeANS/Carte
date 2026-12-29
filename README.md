@@ -10,7 +10,7 @@ Design notes: [docs/DESIGN.md](docs/DESIGN.md).
 ## What's in the MVP
 
 - Accounts (email + password, session cookies)
-- Your inventory: add/edit/delete items, public or private, up to 5 photos (uploaded to Cloudinary or pasted as links; colour placeholders when there are none), condition
+- Your inventory: add/edit/delete items, public or private, up to 5 photos (uploaded to Vercel Blob or pasted as links; colour placeholders when there are none), condition
 - Browse & search public cards by text, category and condition; user profiles with their public items
 - Trades: propose (items and/or money) → **Add** / **Ask for more** → **Done** (passes the turn) → **Accept** (freezes the offer) → **Accept** (completes) — or **Decline** any time
 - Item locking that can't be abused, atomic transfers, automatic expiry (max 7 days)
@@ -81,7 +81,7 @@ pnpm typecheck
 
 ## Deploy
 
-Free setup: **Vercel** (the web app as static files, the API as one Vercel Function) + **Neon** (Postgres) + **Cloudinary** (photos).
+Free setup: **Vercel** (the web app as static files, the API as one Vercel Function) + **Neon** (Postgres) + **Vercel Blob** (photos).
 Vercel deploys every push from GitHub: `main` goes to production (migrations run during that build), other branches get preview links.
 CI runs typecheck, tests, build and a smoke test of the Vercel build. A Docker image is kept as a fallback for long-running hosts.
 

@@ -1,26 +1,28 @@
-import { MAX_UPLOAD_BYTES, type UploadStatus } from "@tradecards/shared";
+import { MAX_UPLOAD_BYTES, uploadSignSchema, type UploadStatus } from "@tradecards/shared";
 import type { FastifyInstance } from "fastify";
 import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { requireUser } from "../../lib/auth-hook";
 import { AppError, badRequest, notFound } from "../../lib/errors";
-import { uploadTicket, type CloudinaryConfig } from "./cloudinary";
+import { parse } from "../../lib/validate";
+import { blobUploadTicket } from "./blob";
 import { contentTypeOf, LOCAL_FILE_NAME, saveLocalImage, sniffImage } from "./local";
 
 /**
- * Photo uploads. With Cloudinary configured the browser uploads straight there (POST /uploads/sign);
- * without it, the browser sends the file here (POST /uploads/file) and it's kept on disk in `localDir`.
+ * Photo uploads. With Vercel Blob configured (`blobToken`) the browser uploads straight there with a ticket from
+ * POST /uploads/sign; without it, the browser sends the file here (POST /uploads/file) and it's kept on disk in `localDir`.
  */
-export function uploadRoutes(opts: { cloudinary: CloudinaryConfig | null; localDir: string }) {
-  const { cloudinary, localDir } = opts;
+export function uploadRoutes(opts: { blobToken: string | null; localDir: string }) {
+  const { blobToken, localDir } = opts;
   return async (app: FastifyInstance) => {
-    app.get("/uploads/status", async (): Promise<UploadStatus> => ({ mode: cloudinary ? "cloudinary" : "local" }));
+    app.get("/uploads/status", async (): Promise<UploadStatus> => ({ mode: blobToken ? "blob" : "local" }));
 
     app.post("/uploads/sign", async (req) => {
       const user = requireUser(req);
-      if (!cloudinary) throw new AppError(409, "UPLOADS_LOCAL", "This server stores photos itself. Send the file to /uploads/file.");
-      return uploadTicket(cloudinary, user.id);
+      if (!blobToken) throw new AppError(409, "UPLOADS_LOCAL", "This server stores photos itself. Send the file to /uploads/file.");
+      const { contentType } = parse(uploadSignSchema, req.body);
+      return blobUploadTicket(blobToken, user.id, contentType);
     });
 
     // The raw file is the request body (Content-Type: image/jpeg, image/png or image/webp).
@@ -29,7 +31,7 @@ export function uploadRoutes(opts: { cloudinary: CloudinaryConfig | null; localD
     );
     app.post("/uploads/file", { bodyLimit: MAX_UPLOAD_BYTES }, async (req, reply) => {
       requireUser(req);
-      if (cloudinary) throw new AppError(409, "UPLOADS_CLOUDINARY", "This server stores photos on Cloudinary. Ask /uploads/sign for a ticket.");
+      if (blobToken) throw new AppError(409, "UPLOADS_BLOB", "This server stores photos on Vercel Blob. Ask /uploads/sign for a ticket.");
       const body = req.body;
       if (!Buffer.isBuffer(body) || body.length === 0) throw badRequest("Send the photo as the request body", "NOT_AN_IMAGE");
       const ext = sniffImage(body);

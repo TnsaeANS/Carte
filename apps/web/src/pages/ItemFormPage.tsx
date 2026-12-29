@@ -21,7 +21,7 @@ const empty: ItemInput = {
   imageUrls: [],
 };
 
-/** Create (/inventory/new) or edit (/inventory/:id/edit) an item. Photos are uploaded to Cloudinary or pasted as links. */
+/** Create (/inventory/new) or edit (/inventory/:id/edit) an item. Photos are uploaded (Vercel Blob) or pasted as links. */
 export function ItemFormPage() {
   const { id } = useParams();
   const editing = !!id;

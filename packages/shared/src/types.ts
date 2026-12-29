@@ -160,18 +160,19 @@ export interface ApiErrorBody {
 }
 
 /**
- * Where photo uploads go (GET /api/uploads/status): straight to Cloudinary (signed with POST /api/uploads/sign),
- * or to this server (POST /api/uploads/file) when Cloudinary isn't configured.
+ * Where photo uploads go (GET /api/uploads/status): straight to Vercel Blob (ticket from POST /api/uploads/sign),
+ * or to this server (POST /api/uploads/file) when Vercel Blob isn't configured.
  */
 export interface UploadStatus {
-  mode: "cloudinary" | "local";
+  mode: "blob" | "local";
 }
 
 /**
- * Everything the browser needs to upload one photo straight to Cloudinary (POST /api/uploads/sign).
- * Send `file` plus every field in `fields` as multipart form data to `uploadUrl`; the response's `secure_url` is the image URL.
+ * Permission to upload one photo straight to Vercel Blob (POST /api/uploads/sign), valid for 10 minutes.
+ * The browser calls `put(pathname, file, { access: "public", token: clientToken, contentType })` from `@vercel/blob/client`;
+ * the result's `url` is the image URL. The token only allows this pathname, this content type and MAX_UPLOAD_BYTES.
  */
 export interface UploadTicket {
-  uploadUrl: string;
-  fields: Record<string, string>;
+  pathname: string;
+  clientToken: string;
 }
